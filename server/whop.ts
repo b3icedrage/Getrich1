@@ -407,7 +407,7 @@ export async function createWhopDeliveryCheckout(params: {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
-      'Api-Version-Date': '2026-12-04',
+      'Api-Version-Date': '2026-12-04-1',
     },
     body: JSON.stringify({
       account_id: companyId,
@@ -493,7 +493,7 @@ export async function createWhopSubscriptionCheckout(params: {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'Api-Version-Date': '2026-12-04',
+        'Api-Version-Date': '2026-12-04-1',
         'Idempotency-Key': `getrich1-sub-${params.planId}-${crypto.randomUUID()}`,
       },
       body: JSON.stringify({
@@ -622,7 +622,7 @@ export async function createWhopOrderCheckout(params: {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
-      'Api-Version-Date': '2026-12-04',
+      'Api-Version-Date': '2026-12-04-1',
       'Idempotency-Key': `guildwork-order-checkout-${params.orderId}`,
     },
     body: JSON.stringify({
