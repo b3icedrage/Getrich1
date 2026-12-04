@@ -72,16 +72,16 @@ export default async function handler(req: any, res: any) {
 ${avatarUrl ? `<meta property="og:image" content="${escapeHtml(avatarUrl)}">` : ''}
 <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
 <style>
-:root{color-scheme:light;font-family:Inter,system-ui,-apple-system,sans-serif;color:#18181b;background:#fafafa}
-*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:0 auto;padding:48px 22px}
-nav{font-size:14px;margin-bottom:40px}a{color:#1d4ed8;text-decoration:none}a:hover{text-decoration:underline}
-article{background:white;border:1px solid #e4e4e7;border-radius:22px;padding:30px}
-h1{font-size:clamp(28px,5vw,42px);line-height:1.12;letter-spacing:-.04em;margin:10px 0 14px}
-.muted{color:#71717a;line-height:1.7}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#1d4ed8;font-weight:700}
-.profile{display:flex;align-items:center;gap:14px;margin-bottom:24px}.avatar{width:64px;height:64px;border-radius:16px;object-fit:cover;background:#f4f4f5}
-.pill{display:inline-block;background:#f4f4f5;border-radius:99px;padding:7px 11px;font-size:12px;margin:4px 4px 0 0}
-.rate{font-size:22px;font-weight:700;margin:24px 0}.cta{display:inline-block;background:#18181b;color:white;border-radius:12px;padding:13px 18px;font-weight:650;margin-top:12px}
-footer{font-size:12px;color:#71717a;margin-top:28px}
+:root{color-scheme:dark;font-family:"DM Sans",Inter,system-ui,-apple-system,sans-serif;color:#f4f8f7;background:#080f16}
+*{box-sizing:border-box}body{margin:0;background:#080f16}.wrap{max-width:760px;margin:0 auto;padding:48px 22px}
+nav{font-size:14px;margin-bottom:40px;color:#9aadb0}a{color:#6ee7b7;text-decoration:none}a:hover{text-decoration:underline}
+article{background:linear-gradient(145deg,#0f292e,#131b2e);border:1px solid rgb(16 185 129 / 30%);border-radius:22px;padding:30px;box-shadow:0 24px 70px rgb(0 0 0 / 25%)}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;letter-spacing:-.04em;margin:10px 0 14px;color:#fff}
+h2{color:#fff}.muted{color:#a8b8b8;line-height:1.7}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#6ee7b7;font-weight:700}
+.profile{display:flex;align-items:center;gap:14px;margin-bottom:24px}.avatar{width:64px;height:64px;border-radius:16px;object-fit:cover;background:#14232d;border:1px solid #263943}
+.pill{display:inline-block;background:rgb(255 255 255 / 6%);border:1px solid rgb(255 255 255 / 10%);color:#d5e4e1;border-radius:99px;padding:7px 11px;font-size:12px;margin:4px 4px 0 0}
+.rate{font-size:22px;font-weight:700;margin:24px 0;color:#fff}.cta{display:inline-block;background:#34d399;color:#08130f;border-radius:12px;padding:13px 18px;font-weight:750;margin-top:12px}
+footer{font-size:12px;color:#71878b;margin-top:28px}
 </style></head>
 <body><main class="wrap">
 <nav><a href="/">Guildwork</a> / Service profile</nav>
