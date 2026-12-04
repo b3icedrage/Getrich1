@@ -6,7 +6,7 @@ type PayoutResult = { status: 'paid' | 'not_ready' | 'processing' | 'failed'; tr
 export async function transferBookingToSeller(bookingId: string): Promise<PayoutResult> {
   const db = adminDb();
   const bookingRef = db.collection('bookings').doc(bookingId);
-  let booking: FirebaseFirestore.DocumentData | undefined;
+  let booking: Record<string, any> | undefined;
 
   const claim = await db.runTransaction(async (tx) => {
     const snap = await tx.get(bookingRef);
