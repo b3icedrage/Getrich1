@@ -19,6 +19,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   updateProfile,
+  sendEmailVerification,
   signOut,
   updateDoc,
   where,
@@ -345,6 +346,8 @@ function MarketplaceApp() {
     pendingSignupName.current = details.fullName;
     const credential = await createUserWithEmailAndPassword(auth, details.email, details.password);
     await updateProfile(credential.user, { displayName: details.fullName });
+    await sendEmailVerification(credential.user);
+    window.alert('We sent a verification link to your email. Verify it, then sign out and sign back in before publishing a seller profile or booking services.');
     setFirstTimeOnboarding(details.role === 'seller');
     setActiveTab(details.role === 'seller' ? 'profile' : 'directory');
   };
