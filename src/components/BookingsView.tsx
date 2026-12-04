@@ -216,7 +216,7 @@ export function BookingsView({
                                 {booking.status === 'pending' ? 'Awaiting seller response' : booking.status === 'delivered' ? 'Awaiting your approval' : 'Awaiting work delivery'}
                               </span>
                             )}
-                            {(isProvider && booking.status === 'pending' || !isProvider) && (
+                            {(isProvider && booking.status === 'pending' || !isProvider && booking.status === 'pending') && (
                               <button
                                 type="button"
                                 disabled={busyId === booking.id}
