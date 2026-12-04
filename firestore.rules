@@ -340,6 +340,16 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.buyer_id == request.auth.uid || resource.data.provider_id == request.auth.uid);
       allow create, update, delete: if false;
 
+      match /private/{privateDocId} {
+        function parentOrder() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        allow get, list: if isSignedIn()
+          && (parentOrder().buyer_id == request.auth.uid || parentOrder().provider_id == request.auth.uid)
+          && parentOrder().privateDetailsUnlocked == true;
+        allow create, update, delete: if false;
+      }
+
       match /messages/{messageId} {
         function parentOrder() {
           return get(/databases/$(database)/documents/orders/$(orderId)).data;
