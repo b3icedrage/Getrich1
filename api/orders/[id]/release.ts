@@ -2,6 +2,7 @@ import { adminDb, verifyFirebaseRequest } from '../../../server/firebase-admin.j
 import { getWhopApiBaseUrl } from '../../../server/whop.js';
 
 export default async function handler(req: any, res: any) {
+  let activeOrderRef: any;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
     const buyer = await verifyFirebaseRequest(req);
@@ -14,6 +15,7 @@ export default async function handler(req: any, res: any) {
 
     const db = adminDb();
     const orderRef = db.collection('orders').doc(orderId);
+    activeOrderRef = orderRef;
     const claim = await db.runTransaction(async (tx) => {
       const snap = await tx.get(orderRef);
       if (!snap.exists) throw Object.assign(new Error('Order not found.'), { statusCode: 404 });
@@ -25,7 +27,9 @@ export default async function handler(req: any, res: any) {
       }
       if (order.whop_transfer_id) return { state: 'released', transferId: order.whop_transfer_id };
       if (order.payout_status === 'PROCESSING') {
-        const started = order.payout_processing_at instanceof Date ? order.payout_processing_at.getTime() : 0;
+        const started = typeof order.payout_processing_at?.toMillis === 'function'
+          ? order.payout_processing_at.toMillis()
+          : order.payout_processing_at instanceof Date ? order.payout_processing_at.getTime() : 0;
         if (started && Date.now() - started < 120000) return { state: 'processing' };
       }
       tx.update(orderRef, { payout_status: 'PROCESSING', payout_processing_at: new Date(), updated_at: new Date() });
@@ -99,6 +103,9 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ status: 'COMPLETED_RELEASED', transferId: transfer.id, providerPayoutAmount: payoutAmount, currency: order.currency });
   } catch (error) {
     const statusCode = Number((error as any)?.statusCode) || 503;
+    if (activeOrderRef) {
+      await activeOrderRef.update({ payout_status: 'FAILED', updated_at: new Date() }).catch(() => undefined);
+    }
     console.error('Guildwork order payout release failed:', error);
     return res.status(statusCode).json({ error: error instanceof Error ? error.message : 'Payout release failed.' });
   }
