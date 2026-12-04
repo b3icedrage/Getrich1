@@ -21,6 +21,8 @@ import {
   serverTimestamp,
   or,
 } from 'firebase/firestore';
+import { getStorage, ref, uploadBytes, getBlob, type FirebaseStorage } from 'firebase/storage';
+import { Timestamp } from 'firebase/firestore';
 
 declare const __FIREBASE_CONFIG__: FirebaseOptions & {
   firestoreDatabaseId?: string;
@@ -39,6 +41,7 @@ export const db = firebaseConfig.firestoreDatabaseId
   ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
   : getFirestore(app);
 export const auth = getAuth(app);
+export const storage: FirebaseStorage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
 export enum OperationType {
@@ -119,5 +122,10 @@ export {
   onSnapshot,
   serverTimestamp,
   or,
+  Timestamp,
+  ref,
+  uploadBytes,
+  getBlob,
+  storage,
   type User,
 };
