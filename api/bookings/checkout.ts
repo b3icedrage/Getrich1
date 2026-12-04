@@ -49,7 +49,7 @@ export default async function handler(req: any, res: any) {
       provider_profile_id: providerId,
       service_id: serviceId,
       service_type: serviceType,
-      booking_details: { scheduledDate, scheduledTime, projectBrief, ...(serviceType === 'PHYSICAL' ? { locationAddress } : {}), durationHours },
+      booking_details: { scheduledDate, scheduledTime, projectBrief: '', durationHours },
       total_amount: totalCents,
       platform_fee_amount: platformFeeCents,
       provider_payout_amount: subtotalCents,
@@ -64,6 +64,11 @@ export default async function handler(req: any, res: any) {
       payoutState: 'NOT_READY',
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
+    });
+    await orderRef.collection('private').doc('booking_details').create({
+      projectBrief,
+      ...(serviceType === 'PHYSICAL' ? { locationAddress } : {}),
+      createdAt: FieldValue.serverTimestamp(),
     });
 
     try {
