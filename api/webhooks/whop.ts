@@ -1,2 +1,2 @@
-export { config } from '../../server/order-routes/webhook.js';
+export const config = { api: { bodyParser: false } };
 export { default } from '../../server/order-routes/webhook.js';
