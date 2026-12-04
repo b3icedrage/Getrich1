@@ -1,13 +1,6 @@
 name: Deploy Firebase security rules
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'firestore.rules'
-      - 'storage.rules'
-      - 'firebase.json'
-      - '.github/workflows/firebase-rules.yml'
   workflow_dispatch:
 
 jobs:
