@@ -241,7 +241,7 @@ export function ProviderDetailModal({
             </div>
           </div>
 
-          {/* Right: Contiguous Booking & Payment after approval Module */}
+          {/* Right: Booking intake & upfront payment */}
           <div className="lg:col-span-5 p-6 sm:p-8 bg-zinc-50/70">
             <div className="flex items-baseline justify-between mb-6 pb-4 border-b border-zinc-200">
               <div>
@@ -485,12 +485,12 @@ export function ProviderDetailModal({
                   disabled={submitting}
                   className="w-full px-4 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {submitting ? 'Sending request...' : 'Send booking request'}
+                  {submitting ? 'Preparing secure checkout...' : 'Continue to secure checkout'}
                 </button>
 
                 <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>No payment is taken until the work is approved</span>
+                  <span>Payment is collected at booking; provider payout waits for your approval</span>
                 </p>
               </form>
             )}
