@@ -35,6 +35,7 @@ import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { SellerPayoutsView } from './components/SellerPayoutsView';
+import type { MarketplaceOrder } from './utils/orders';
 import { applyPageSeo } from './utils/seo';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
@@ -79,6 +80,7 @@ function MarketplaceApp() {
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
 
   const [bookings, setBookings] = useState<ServiceBooking[]>(INITIAL_DEMO_BOOKINGS);
+  const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
   const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
@@ -215,7 +217,7 @@ function MarketplaceApp() {
 
   // Subscribe to signed-in user's bookings and subscription
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady || !firebaseUser) { setOrders([]); return; }
 
     const bookingsQuery = query(
       collection(db, 'bookings'),
@@ -265,6 +267,38 @@ function MarketplaceApp() {
         handleFirestoreError(err, OperationType.LIST, 'bookings');
       }
     );
+
+    const buyerOrdersQuery = query(collection(db, 'orders'), where('buyer_id', '==', firebaseUser.uid));
+    const providerOrdersQuery = query(
+      collection(db, 'orders'),
+      where('provider_id', '==', firebaseUser.uid),
+      where('status', 'in', ['FUNDS_HELD', 'IN_PROGRESS', 'DELIVERED', 'COMPLETED_RELEASED', 'DISPUTED'])
+    );
+    const buyerOrderMap = new Map<string, MarketplaceOrder>();
+    const providerOrderMap = new Map<string, MarketplaceOrder>();
+    const syncOrders = () => {
+      const merged = new Map<string, MarketplaceOrder>(buyerOrderMap);
+      providerOrderMap.forEach((order, id) => merged.set(id, order));
+      setOrders(Array.from(merged.values()).sort((a, b) => {
+        const aTime = (a.created_at as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        const bTime = (b.created_at as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+        return bTime - aTime;
+      }));
+    };
+    const mapOrder = (docSnap: { id: string; data: () => Record<string, any> }): MarketplaceOrder => ({
+      ...(docSnap.data() as unknown as MarketplaceOrder),
+      id: docSnap.id,
+    });
+    const unsubBuyerOrders = onSnapshot(buyerOrdersQuery, (snapshot) => {
+      buyerOrderMap.clear();
+      snapshot.forEach((item) => buyerOrderMap.set(item.id, mapOrder(item)));
+      syncOrders();
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'orders (buyer)'));
+    const unsubProviderOrders = onSnapshot(providerOrdersQuery, (snapshot) => {
+      providerOrderMap.clear();
+      snapshot.forEach((item) => providerOrderMap.set(item.id, mapOrder(item)));
+      syncOrders();
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'orders (provider)'));
 
     const notificationsQuery = query(
       collection(db, 'notifications'),
@@ -321,6 +355,8 @@ function MarketplaceApp() {
 
     return () => {
       unsubBookings();
+      unsubBuyerOrders();
+      unsubProviderOrders();
       unsubNotifications();
       unsubSubscription();
     };
@@ -623,6 +659,18 @@ function MarketplaceApp() {
     });
   };
 
+  const handleOrderAction = async (orderId: string, action: 'start' | 'deliver' | 'release') => {
+    if (!firebaseUser) throw new Error('Sign in to manage this order.');
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const result = await response.json().catch(() => ({})) as { error?: string; status?: string };
+    if (!response.ok) throw new Error(result.error || 'Order update failed.');
+  };
+
   const handleRetryPayout = async (bookingId: string) => {
     if (!firebaseUser) throw new Error('Sign in as the seller to retry payout.');
     const token = await firebaseUser.getIdToken();
@@ -813,7 +861,11 @@ function MarketplaceApp() {
         {activeTab === 'bookings' && (
           <BookingsView
             bookings={bookings}
+            orders={orders}
             currentUserId={activeUserId}
+            onStartOrderWork={(id) => handleOrderAction(id, 'start')}
+            onDeliverOrder={(id) => handleOrderAction(id, 'deliver')}
+            onReleaseOrder={(id) => handleOrderAction(id, 'release')}
             onUpdateBookingStatus={handleUpdateBookingStatus}
             onSellerDelivered={handleSellerDelivered}
             onApproveAndPay={handleApproveAndPay}
