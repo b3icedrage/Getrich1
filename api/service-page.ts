@@ -1,4 +1,4 @@
-import { adminDb } from '../../server/firebase-admin.js';
+import { adminDb } from '../server/firebase-admin.js';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -35,7 +35,7 @@ export default async function handler(req: any, res: any) {
     const location = String(provider.location ?? 'Location available on request');
     const mode = String(provider.serviceMode ?? 'online');
     const rate = Number(provider.hourlyRate);
-    const skills = Array.isArray(provider.skills) ? provider.skills.map(String).slice(0, 12) : [];
+    const skills: string[] = Array.isArray(provider.skills) ? provider.skills.map((skill: unknown) => String(skill)).slice(0, 12) : [];
     const avatarUrl = typeof provider.avatarUrl === 'string' && /^https:\/\//i.test(provider.avatarUrl)
       ? provider.avatarUrl : '';
     const title = `${headline} | ${name} | Guildwork`;
