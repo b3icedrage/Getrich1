@@ -169,7 +169,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
       allow create: if isValidId(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isOwner(userId)
         && isValidUser(incoming())
         && incoming().createdAt == request.time
