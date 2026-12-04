@@ -35,6 +35,8 @@ import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { SellerPayoutsView } from './components/SellerPayoutsView';
+import { OrderEscrowTracker } from './components/OrderEscrowTracker';
+import type { MarketplaceOrder } from './types/orders';
 import { applyPageSeo } from './utils/seo';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
@@ -79,6 +81,7 @@ function MarketplaceApp() {
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
 
   const [bookings, setBookings] = useState<ServiceBooking[]>(INITIAL_DEMO_BOOKINGS);
+  const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
   const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
@@ -326,6 +329,43 @@ function MarketplaceApp() {
     };
   }, [authReady, firebaseUser]);
 
+  // Subscribe to server-owned paid order records; payment and payout fields are never client-writable.
+  useEffect(() => {
+    if (!authReady || !firebaseUser) { setOrders([]); return; }
+    const ordersQuery = query(
+      collection(db, 'orders'),
+      or(where('buyer_id', '==', firebaseUser.uid), where('provider_id', '==', firebaseUser.uid))
+    );
+    const unsubscribe = onSnapshot(ordersQuery, (snapshot) => {
+      const rows: MarketplaceOrder[] = [];
+      snapshot.forEach((orderDoc) => {
+        const data = orderDoc.data();
+        rows.push({
+          id: orderDoc.id,
+          buyer_id: String(data.buyer_id ?? ''),
+          provider_id: String(data.provider_id ?? ''),
+          service_id: String(data.service_id ?? ''),
+          service_type: data.service_type === 'PHYSICAL' ? 'PHYSICAL' : 'ONLINE',
+          booking_details: data.booking_details ?? { scheduledDate: '', scheduledTime: '', projectBrief: '', durationHours: 1 },
+          total_amount: Number(data.total_amount ?? 0),
+          platform_fee_amount: Number(data.platform_fee_amount ?? 0),
+          provider_payout_amount: Number(data.provider_payout_amount ?? 0),
+          currency: String(data.currency ?? 'usd'),
+          whop_payment_id: typeof data.whop_payment_id === 'string' ? data.whop_payment_id : null,
+          whop_transfer_id: typeof data.whop_transfer_id === 'string' ? data.whop_transfer_id : null,
+          status: data.status,
+          privateDetailsUnlocked: data.privateDetailsUnlocked === true,
+          payoutState: data.payoutState,
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt,
+        });
+      });
+      rows.sort((x, y) => String(y.createdAt ?? '').localeCompare(String(x.createdAt ?? '')));
+      setOrders(rows);
+    }, (error) => handleFirestoreError(error, OperationType.LIST, 'orders'));
+    return () => unsubscribe();
+  }, [authReady, firebaseUser]);
+
   const activeUserId = firebaseUser?.uid ?? previewUser?.uid ?? 'demo_user';
   const activeUserName =
     firebaseUser?.displayName ?? previewUser?.displayName ?? 'Preview Member';
@@ -500,54 +540,21 @@ function MarketplaceApp() {
     setFirstTimeOnboarding(false);
   };
 
-  const handleConfirmBooking = async (booking: ServiceBooking) => {
-    if (firebaseUser && !booking.providerId.startsWith('seed_')) {
-      try {
-        await setDoc(doc(db, 'bookings', booking.id), {
-          id: booking.id,
-          clientId: firebaseUser.uid,
-          clientName: booking.clientName,
-          clientEmail: booking.clientEmail ?? firebaseUser.email ?? '',
-          providerId: booking.providerId,
-          providerOwnerId: booking.providerOwnerId,
-          providerName: booking.providerName,
-          serviceMode: booking.serviceMode,
-          scheduledDate: booking.scheduledDate,
-          timeSlot: booking.timeSlot,
-          durationHours: booking.durationHours,
-          taskSummary: booking.taskSummary,
-          locationDetail: booking.locationDetail,
-          subtotalCents: booking.subtotalCents,
-          platformFeeCents: booking.platformFeeCents,
-          totalCents: booking.totalCents,
-          whopCheckoutId: 'pending_payment',
-          paymentStatus: 'pending',
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        try {
-          await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
-            id: `${booking.id}_new_request`,
-            recipientId: booking.providerOwnerId,
-            bookingId: booking.id,
-            type: 'booking_request',
-            title: 'New service request',
-            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`.slice(0, 300),
-            read: false,
-            createdAt: serverTimestamp(),
-          });
-        } catch (notificationError) {
-          console.warn('Booking saved; notification write will retry after Firestore rules are published.', notificationError);
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
-      }
-    } else {
-      setBookings((prev) => [booking, ...prev]);
-    }
-    setActiveTab('bookings');
+  const postOrderAction = async (orderId: string, action: 'release' | 'start' | 'delivered') => {
+    if (!firebaseUser) { setSignInModalOpen(true); return; }
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) throw new Error(result.error || 'Unable to update order.');
   };
+
+  const handleReleaseOrder = (orderId: string) => postOrderAction(orderId, 'release');
+  const handleStartOrderWork = (orderId: string) => postOrderAction(orderId, 'start');
+  const handleMarkOrderDelivered = (orderId: string) => postOrderAction(orderId, 'delivered');
 
   // Verify buyer-approved delivery payments on the server after Whop redirects back.
   useEffect(() => {
@@ -810,6 +817,15 @@ function MarketplaceApp() {
           />
         )}
 
+        {activeTab === 'bookings' && orders.length > 0 && (
+          <section className="mx-auto max-w-[1200px] space-y-4 px-6 pt-8">
+            <div><h2 className="text-xl font-extrabold text-white">Paid orders</h2><p className="mt-1 text-xs text-guild-400">Track payment confirmation, delivery and provider payout.</p></div>
+            {orders.map((order) => (
+              <OrderEscrowTracker key={order.id} order={order} currentUserId={activeUserId} onApproveRelease={handleReleaseOrder} onStartWork={handleStartOrderWork} onMarkDelivered={handleMarkOrderDelivered} />
+            ))}
+          </section>
+        )}
+
         {activeTab === 'bookings' && (
           <BookingsView
             bookings={bookings}
@@ -890,7 +906,6 @@ function MarketplaceApp() {
         clientName={activeUserName}
         clientEmail={firebaseUser?.email ?? ''}
         onClose={() => setSelectedProvider(null)}
-        onConfirmBooking={handleConfirmBooking}
       />
     </div>
   );

@@ -382,6 +382,63 @@ export async function createWhopBookingCheckout(params: {
   };
 }
 
+
+export async function createWhopOrderCheckout(params: {
+  orderId: string;
+  buyerId: string;
+  providerId: string;
+  providerName: string;
+  providerWhopSubaccountId: string | null;
+  totalCents: number;
+  platformFeePercent: number;
+  currency: string;
+  redirectUrl: string;
+}): Promise<{ checkoutId: string; checkoutUrl: string }> {
+  const apiKey = process.env.WHOP_API_KEY?.trim();
+  const companyId = process.env.WHOP_COMPANY_ID?.trim();
+  if (!apiKey || !companyId) throw new Error('Whop live checkout is not configured.');
+  if (!Number.isSafeInteger(params.totalCents) || params.totalCents < 100) throw new Error('Invalid order total.');
+  if (params.currency.toLowerCase() !== 'usd') throw new Error('Only USD checkout is currently configured for Guildwork bookings.');
+
+  const variantId = await ensureWhopVariantId({
+    apiKey,
+    companyId,
+    cacheKey: `order:${companyId}:${params.totalCents}:${params.currency.toLowerCase()}`,
+    billingType: 'one_time',
+    initialPriceDollars: Number((params.totalCents / 100).toFixed(2)),
+    title: 'Guildwork service booking',
+  });
+  const response = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'Api-Version-Date': '2026-12-04',
+      'Idempotency-Key': `guildwork-order-checkout-${params.orderId}`,
+    },
+    body: JSON.stringify({
+      account_id: companyId,
+      variant_id: variantId,
+      redirect_url: params.redirectUrl,
+      mode: 'payment',
+      metadata: {
+        order_id: params.orderId,
+        buyer_id: params.buyerId,
+        provider_id: params.providerId,
+        provider_whop_subaccount_id: params.providerWhopSubaccountId ?? '',
+        platform_fee_percent: String(params.platformFeePercent),
+      },
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Whop order checkout failed (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  const data = await response.json() as { id?: string; purchase_url?: string };
+  if (!data.id || !data.purchase_url?.startsWith('https://')) throw new Error('Whop did not return a valid booking checkout URL.');
+  return { checkoutId: data.id, checkoutUrl: data.purchase_url };
+}
+
 export async function createWhopDeliveryCheckout(params: {
   bookingId: string;
   clientId: string;

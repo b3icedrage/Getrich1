@@ -334,6 +334,45 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Server-owned marketplace orders: all writes are performed by trusted API routes.
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && (resource.data.buyer_id == request.auth.uid || resource.data.provider_id == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.buyer_id == request.auth.uid || resource.data.provider_id == request.auth.uid);
+      allow create, update, delete: if false;
+
+      match /private/{privateDocId} {
+        function parentOrder() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        allow get, list: if isSignedIn()
+          && (parentOrder().buyer_id == request.auth.uid || parentOrder().provider_id == request.auth.uid)
+          && parentOrder().privateDetailsUnlocked == true;
+        allow create, update, delete: if false;
+      }
+
+      match /messages/{messageId} {
+        function parentOrder() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        function isOrderParticipant() {
+          return isVerifiedUser() && (parentOrder().buyer_id == request.auth.uid || parentOrder().provider_id == request.auth.uid);
+        }
+        allow get, list: if isOrderParticipant() && parentOrder().privateDetailsUnlocked == true;
+        allow create: if isOrderParticipant()
+          && parentOrder().privateDetailsUnlocked == true
+          && incoming().keys().hasAll(['sender_id', 'body', 'createdAt'])
+          && incoming().keys().hasOnly(['sender_id', 'body', 'createdAt'])
+          && incoming().sender_id == request.auth.uid
+          && incoming().body is string && incoming().body.size() >= 1 && incoming().body.size() <= 4000
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /whopWebhookEvents/{eventId} {
+      allow read, write: if false;
+    }
+
     match /subscriptions/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
