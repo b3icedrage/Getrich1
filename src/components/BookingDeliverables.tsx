@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, db, getBlob, onSnapshot, ref, storage, Timestamp, uploadBytes, doc, setDoc, serverTimestamp } from '../firebase';
+import { auth, collection, db, getBlob, onSnapshot, ref, storage, Timestamp, uploadBytes, doc, setDoc, serverTimestamp } from '../firebase';
 import type { ServiceBooking } from '../utils/marketplace';
 
 interface Deliverable {
@@ -53,6 +53,16 @@ export function BookingDeliverables({
     setError('');
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
     try {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in again before uploading work.');
+      const idToken = await user.getIdToken();
+      const prepareResponse = await fetch('/api/bookings/prepare-upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+        body: JSON.stringify({ bookingId: booking.id }),
+      });
+      const prepareResult = await prepareResponse.json().catch(() => ({}));
+      if (!prepareResponse.ok) throw new Error(prepareResult.error || 'Could not authorize this upload.');
       for (const file of filesToUpload) {
         const fileId = 'file_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'delivery';
@@ -69,6 +79,13 @@ export function BookingDeliverables({
           uploadedAt: serverTimestamp(),
           expiresAt: Timestamp.fromDate(expiresAt),
         });
+        const registerResponse = await fetch('/api/bookings/register-deliverable', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+          body: JSON.stringify({ bookingId: booking.id, fileId }),
+        });
+        const registerResult = await registerResponse.json().catch(() => ({}));
+        if (!registerResponse.ok) throw new Error(registerResult.error || 'Could not secure the uploaded file.');
       }
       await onSellerDelivered(booking.id, expiresAt);
     } catch (e) {
