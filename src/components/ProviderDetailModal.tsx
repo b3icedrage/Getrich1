@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { auth } from '../firebase';
 import { X, Star, Calendar, ShieldCheck, ExternalLink } from 'lucide-react';
 import {
   calculateBookingPricing,
@@ -7,7 +8,6 @@ import {
   validateBookingInput,
   type BookingDeliveryMode,
   type ProviderProfile,
-  type ServiceBooking,
   type WhopPlanId,
 } from '../utils/marketplace';
 
@@ -18,7 +18,6 @@ interface ProviderDetailModalProps {
   clientName: string;
   clientEmail?: string;
   onClose: () => void;
-  onConfirmBooking: (booking: ServiceBooking) => Promise<void>;
 }
 
 const TIME_SLOTS = [
@@ -48,7 +47,6 @@ export function ProviderDetailModal({
   clientName,
   clientEmail,
   onClose,
-  onConfirmBooking,
 }: ProviderDetailModalProps) {
   const defaultDelivery: BookingDeliveryMode =
     provider?.serviceMode === 'physical' ? 'physical' : 'online';
@@ -108,32 +106,26 @@ export function ProviderDetailModal({
     setErrors({});
     setSubmitting(true);
     try {
-      const booking: ServiceBooking = {
-        id: `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-        clientId,
-        clientName,
-        clientEmail,
-        providerId: provider.id,
-        providerOwnerId: provider.ownerId,
-        providerName: provider.fullName,
-        serviceMode: activeDeliveryMode,
-        scheduledDate,
-        timeSlot,
-        durationHours,
-        taskSummary: taskSummary.trim(),
-        locationDetail: activeDeliveryMode === 'physical'
-          ? locationDetail.trim()
-          : 'Online delivery',
-        subtotalCents: pricing.subtotalCents,
-        platformFeeCents: pricing.platformFeeCents,
-        totalCents: pricing.totalCents,
-        whopCheckoutId: 'pending_payment',
-        paymentStatus: 'pending',
-        status: 'pending',
-        createdAtIso: new Date().toISOString(),
-      };
-      await onConfirmBooking(booking);
-      onClose();
+      const currentUser = auth.currentUser;
+      if (!currentUser || currentUser.uid !== clientId) throw new Error('Please sign in again before checkout.');
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/bookings/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          providerId: provider.id,
+          serviceId: provider.id,
+          serviceType: activeDeliveryMode === 'physical' ? 'PHYSICAL' : 'ONLINE',
+          scheduledDate,
+          scheduledTime: timeSlot,
+          durationHours,
+          projectBrief: taskSummary.trim(),
+          locationAddress: activeDeliveryMode === 'physical' ? locationDetail.trim() : undefined,
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
+      if (!response.ok || !result.checkoutUrl) throw new Error(result.error || 'Unable to create Whop checkout.');
+      window.location.assign(result.checkoutUrl);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Unable to send booking request.' });
     } finally {
@@ -485,12 +477,12 @@ export function ProviderDetailModal({
                   disabled={submitting}
                   className="w-full px-4 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {submitting ? 'Sending request...' : 'Send booking request'}
+                  {submitting ? 'Creating checkout...' : 'Continue to Whop checkout'}
                 </button>
 
                 <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>No payment is taken until the work is approved</span>
+                  <span>Payment is processed by Whop; provider payout is initiated after buyer approval.</span>
                 </p>
               </form>
             )}
