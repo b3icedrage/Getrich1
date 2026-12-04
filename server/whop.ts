@@ -255,19 +255,28 @@ export function buildBookingCheckoutPayload(params: {
 
 export function buildSubscriptionCheckoutPayload(params: {
   companyId: string;
-  variantId: string;
   planId: WhopPlanId;
   userId: string;
+  monthlyPriceCents: number;
   redirectUrl: string;
 }): Record<string, unknown> {
+  const plan = SUBSCRIPTION_PLANS[params.planId];
   return {
     account_id: params.companyId,
-    variant_id: params.variantId,
     redirect_url: params.redirectUrl,
-    mode: 'payment',
     metadata: {
       user_id: params.userId,
       plan_id: params.planId,
+    },
+    // Whop can create the recurring variant directly with the checkout configuration.
+    // initial_price must be zero so the first month is not charged twice.
+    variant: {
+      title: `Getrich1 ${plan.name}`,
+      currency: 'usd',
+      billing_type: 'renewal',
+      initial_price: 0,
+      renewal_price: Number((params.monthlyPriceCents / 100).toFixed(2)),
+      billing_period: 30,
     },
   };
 }
@@ -464,38 +473,22 @@ export async function createWhopSubscriptionCheckout(params: {
 
   const apiKey = process.env.WHOP_API_KEY?.trim();
   const companyId = process.env.WHOP_COMPANY_ID?.trim();
-  let variantId =
-    params.planId === 'studio'
-      ? process.env.WHOP_STUDIO_PLAN_ID?.trim()
-      : process.env.WHOP_PRO_PLAN_ID?.trim();
 
   if (apiKey && companyId) {
-    if (!variantId) {
-      const priceDollars = Number((plan.monthlyPriceCents / 100).toFixed(2));
-      variantId = await ensureWhopVariantId({
-        apiKey,
-        companyId,
-        cacheKey: `sub:${companyId}:${params.planId}`,
-        billingType: 'renewal',
-        initialPriceDollars: priceDollars,
-        renewalPriceDollars: priceDollars,
-        billingPeriodDays: 30,
-        title: `Guildwork ${plan.name}`,
-      });
-    }
-
     const response = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        'Api-Version-Date': '2026-12-04',
+        'Idempotency-Key': `getrich1-sub-${params.planId}-${crypto.randomUUID()}`,
       },
       body: JSON.stringify(
         buildSubscriptionCheckoutPayload({
           companyId,
-          variantId,
           planId: params.planId,
           userId: params.userId,
+          monthlyPriceCents: plan.monthlyPriceCents,
           redirectUrl: params.redirectUrl,
         })
       ),
@@ -504,7 +497,7 @@ export async function createWhopSubscriptionCheckout(params: {
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
       throw new Error(
-        `Whop subscription checkout failed (${response.status}): ${errBody.slice(0, 220) || response.statusText}`
+        `Whop subscription checkout failed (${response.status}): ${errBody.slice(0, 300) || response.statusText}`
       );
     }
 
@@ -512,20 +505,15 @@ export async function createWhopSubscriptionCheckout(params: {
       id?: string;
       purchase_url?: string;
     };
-    if (!data.id) {
-      throw new Error('Whop subscription checkout response did not include a session ID');
+    if (!data.id || !data.purchase_url?.startsWith('https://')) {
+      throw new Error('Whop did not return a valid subscription checkout URL.');
     }
-
-    const safeCheckoutUrl =
-      typeof data.purchase_url === 'string' && data.purchase_url.startsWith('https://')
-        ? data.purchase_url
-        : undefined;
 
     return {
       checkoutId: data.id,
       mode: 'live',
       kind: 'subscription',
-      checkoutUrl: safeCheckoutUrl,
+      checkoutUrl: data.purchase_url,
       status: 'requires_confirmation',
       amountCents: plan.monthlyPriceCents,
       subtotalCents: plan.monthlyPriceCents,
