@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/expire-deliverables",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}
