@@ -17,7 +17,7 @@
   --guild-gold: #fbbf24;
   --guild-trust-start: #0f292e;
   --guild-trust-end: #131b2e;
-  --guild-trust-gradient: linear-gradient(145deg, #0f292e, #131b2e);
+  --guild-trust-border: rgb(16 185 129 / 30%);\n  --guild-trust-gradient: linear-gradient(145deg, #0f292e, #131b2e);
   --guild-focus: #6ee7b7;
 }
 
