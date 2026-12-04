@@ -14,7 +14,7 @@ export default async function handler(req: any, res: any) {
       if (!snap.exists) throw new Error('ORDER_NOT_FOUND');
       const order = snap.data()!;
       if (order.provider_id !== provider.uid) throw new Error('FORBIDDEN');
-      if (!['FUNDS_HELD', 'IN_PROGRESS'].includes(String(order.status))) throw new Error('ORDER_NOT_ACTIVE');
+      if (order.status !== 'IN_PROGRESS') throw new Error('ORDER_NOT_ACTIVE');
       tx.update(ref, { status: 'DELIVERED', deliveredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     });
     return res.status(200).json({ delivered: true });
