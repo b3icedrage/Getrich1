@@ -8,6 +8,7 @@ interface SignInModalProps {
   onClose: () => void;
   onGoogleSignIn: (role: AccountRole) => Promise<void>;
   onEmailSignUp: (details: { fullName: string; email: string; password: string; role: AccountRole }) => Promise<void>;
+  onEmailSignIn: (details: { email: string; password: string }) => Promise<void>;
   onDemoSignIn: (fullName: string, role: AccountRole) => void;
 }
 
@@ -17,6 +18,7 @@ export function SignInModal({
   onGoogleSignIn,
   onDemoSignIn,
   onEmailSignUp,
+  onEmailSignIn,
 }: SignInModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,7 @@ export function SignInModal({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'signup' | 'signin'>('signup');
 
   if (!isOpen) return null;
 
@@ -94,11 +97,12 @@ export function SignInModal({
           <button type="button" onClick={() => setRole('seller')} aria-pressed={role === 'seller'} className={`rounded-lg border p-3 text-left ${role === 'seller' ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700' : 'border-zinc-200 hover:bg-zinc-50'}`}><BriefcaseBusiness className="w-5 h-5 mb-2 text-blue-700" /><span className="block text-sm font-semibold">I'm a seller</span><span className="block text-xs text-zinc-600 mt-1">Offer services and earn.</span></button>
         </div>
 
+        <div className="flex items-center justify-between mb-3"><span className="text-sm font-semibold text-zinc-800">{mode === 'signup' ? 'Create a new account' : 'Welcome back'}</span><button type="button" onClick={() => setMode(mode === 'signup' ? 'signin' : 'signup')} className="text-xs font-medium text-blue-700">{mode === 'signup' ? 'Already registered? Sign in' : 'New here? Create account'}</button></div>
         <form onSubmit={(e) => { e.preventDefault(); if (fullName.trim().length < 2) { setError('Enter your full name.'); return; } if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; } setError(null); setLoading(true); void onEmailSignUp({fullName: fullName.trim(), email: email.trim(), password, role}).then(onClose).catch(err => setError(err instanceof Error ? err.message : 'Unable to create your account.')).finally(() => setLoading(false)); }} className="space-y-3 mb-4">
-          <input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" autoComplete="name" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
+          {mode === 'signup' && <input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" autoComplete="name" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />}
           <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
           <input required type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="Password (at least 8 characters)" autoComplete="new-password" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
-          <button type="submit" disabled={loading} className="w-full px-4 py-3 text-sm font-medium text-white bg-zinc-950 rounded-lg disabled:opacity-60">{loading ? 'Creating account...' : 'Sign up with email'}</button>
+          <button type="submit" disabled={loading} className="w-full px-4 py-3 text-sm font-medium text-white bg-zinc-950 rounded-lg disabled:opacity-60">{loading ? 'Please wait...' : mode === 'signup' ? 'Sign up with email' : 'Sign in with email'}</button>
         </form>
 
         <button
