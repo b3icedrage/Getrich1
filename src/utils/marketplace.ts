@@ -34,6 +34,8 @@ export interface ProviderProfile {
   whopPlanTier: WhopPlanId;
   completedBookings: number;
   rating: number;
+  isVerified?: boolean;
+  averageResponseHours?: number;
   isActive: boolean;
   isSeed?: boolean;
 }
@@ -169,6 +171,8 @@ export function calculateBookingPricing(
 
 export interface DirectoryFilters {
   query: string;
+  location?: string;
+  minRating?: number;
   serviceMode: 'all' | 'online' | 'physical';
   category: 'All' | ServiceCategory;
   maxRate: number;
@@ -190,6 +194,10 @@ export function filterAndSortProviders(
     if (filters.serviceMode === 'physical' && p.serviceMode === 'online') {
       return false;
     }
+
+    const locationQuery = (filters.location ?? '').trim().toLowerCase();
+    if (locationQuery && !p.location.toLowerCase().includes(locationQuery)) return false;
+    if (p.rating < (filters.minRating ?? 0)) return false;
 
     if (filters.category !== 'All' && p.category !== filters.category) {
       return false;
