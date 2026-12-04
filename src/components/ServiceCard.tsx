@@ -46,7 +46,11 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
             <span className="text-[11px] text-amber-300">Sample profile · metrics are previews</span>
           ) : (
             <div className="flex items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1 font-bold text-white"><Star className="h-3.5 w-3.5 fill-gold-400 text-gold-400" />{provider.rating.toFixed(1)}</span>
+              {provider.ratingCount && provider.ratingCount > 0 ? (
+                <span className="inline-flex items-center gap-1 font-bold text-white"><Star className="h-3.5 w-3.5 fill-gold-400 text-gold-400" />{provider.rating.toFixed(1)} <span className="font-normal text-guild-500">({provider.ratingCount})</span></span>
+              ) : (
+                <span className="text-guild-500">No reviews yet</span>
+              )}
               <span className="text-guild-400">{provider.completedBookings.toLocaleString()} jobs completed</span>
             </div>
           )}
