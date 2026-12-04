@@ -2,6 +2,7 @@ rules_version = '2';
 // Buyer and seller registration roles are supported.
 // Rules are deployed to the Getrich1 Firebase project by GitHub Actions.
 // Role selection is stored on each user's account.
+// Firebase rules deployment targets Firestore only.
 
 service cloud.firestore {
   match /databases/{database}/documents {
