@@ -12,17 +12,17 @@ export function TrustSidebar() {
 
       <div className="mt-5 space-y-3">
         <div className="rounded-2xl border border-emerald-300/20 bg-black/15 p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-white"><LockKeyhole className="h-4 w-4 text-emerald-300" /> Payment verification</div>
-          <p className="mt-1.5 text-xs leading-5 text-white/60">A booking is marked paid only after the payment status is verified. Escrow holding and automatic release on completion are not yet enabled.</p>
+          <div className="flex items-center gap-2 text-sm font-bold text-white"><LockKeyhole className="h-4 w-4 text-emerald-300" /> Payment confirmation</div>
+          <p className="mt-1.5 text-xs leading-5 text-white/60">Guildwork verifies successful Whop payments. Buyer approval can trigger a provider transfer where the Whop subaccount is transfer-enabled; this is not a segregated escrow account.</p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-white"><Wallet className="h-4 w-4 text-emerald-300" /> Payment methods</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">Cards</span>
-            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">M-Pesa*</span>
-            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">Bank transfer*</span>
+            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">Cards (where available)</span>
+            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">M-Pesa (if shown)*</span>
+            <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">Bank transfer (if shown)*</span>
           </div>
-          <p className="mt-2 text-[10px] leading-4 text-white/50">*Only if enabled and presented by Whop for the buyer’s country and checkout.</p>
+          <p className="mt-2 text-[10px] leading-4 text-white/50">Whop determines the payment options shown for each buyer and country. Do not assume every method is available.</p>
         </div>
       </div>
 
