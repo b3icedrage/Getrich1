@@ -113,6 +113,9 @@ void testConnection();
 
 export {
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
   signOut,
   onAuthStateChanged,
   doc,
