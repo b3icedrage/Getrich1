@@ -30,6 +30,10 @@ export function adminDb() {
   return getFirestore(app, databaseId);
 }
 
+export function adminDefaultDb() {
+  return getFirestore(getAdminApp());
+}
+
 export function adminAuth() {
   return getAuth(getAdminApp());
 }
