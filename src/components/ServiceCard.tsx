@@ -10,7 +10,7 @@ interface ServiceCardProps {
 
 export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
-  const initials = provider.fullName.split(/\\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
+  const initials = provider.fullName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
 
   return (
     <article className="group flex h-full flex-col rounded-2xl border border-guild-700/90 bg-guild-900 p-4 shadow-lg shadow-black/10 transition-all duration-200 hover:-translate-y-1 hover:border-emerald-400/45 hover:bg-guild-850 hover:shadow-xl hover:shadow-black/25 sm:p-5">
