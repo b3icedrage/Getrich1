@@ -86,6 +86,10 @@ export function ProviderDetailModal({
 
   const handleStartCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (clientId === 'demo_user' || clientId.startsWith('preview_')) {
+      setErrors({ form: 'Please sign in with your account before paying so the booking can be safely attached to you.' });
+      return;
+    }
     const validationErrors = validateBookingInput({
       scheduledDate,
       timeSlot,
