@@ -115,6 +115,7 @@ function MarketplaceApp() {
     }
   }, [activeTab, selectedProvider]);
 
+  // Public listing metadata is updated here; server-rendered route metadata is a separate migration.
   // Check server Whop health/config
   useEffect(() => {
     fetch('/api/whop/config')
