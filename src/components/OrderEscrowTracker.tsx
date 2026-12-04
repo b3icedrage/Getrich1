@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BadgeCheck, Check, CircleDollarSign, Clock3, PackageCheck, ShieldCheck } from 'lucide-react';
 import type { MarketplaceOrder } from '../types/orders';
 
@@ -19,6 +19,16 @@ const steps = [
 ] as const;
 
 export function OrderEscrowTracker({ order, currentUserId, busy = false, onApproveRelease, onStartWork, onMarkDelivered }: OrderEscrowTrackerProps) {
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const isBusy = busy || actionBusy;
+  const runAction = async (action: (orderId: string) => Promise<void>) => {
+    setActionBusy(true);
+    setActionError('');
+    try { await action(order.id); }
+    catch (error) { setActionError(error instanceof Error ? error.message : 'Order update failed.'); }
+    finally { setActionBusy(false); }
+  };
   const isBuyer = currentUserId === order.buyer_id;
   const isProvider = currentUserId === order.provider_id;
   const currentStep = order.status === 'COMPLETED_RELEASED' ? 4 : order.status === 'DELIVERED' ? 3 : order.status === 'IN_PROGRESS' ? 2 : order.status === 'FUNDS_HELD' ? 1 : 0;
@@ -48,9 +58,11 @@ export function OrderEscrowTracker({ order, currentUserId, busy = false, onAppro
         <div><p className="text-[10px] text-slate-400">Platform fee</p><p className="mt-1 font-mono text-base font-bold text-white">{new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(order.platform_fee_amount / 100)}</p></div>
         <div><p className="text-[10px] text-slate-400">Provider payout</p><p className="mt-1 font-mono text-base font-bold text-emerald-300">{payout}</p></div>
       </div>
-      {canRelease && <button type="button" disabled={busy} onClick={() => onApproveRelease(order.id)} className="mt-5 w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-[#071610] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Processing payout…' : 'Approve & Release Payout'}</button>}
-      {canStart && <button type="button" disabled={busy} onClick={() => onStartWork(order.id)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{busy ? 'Updating order…' : 'Start Work'}</button>}
-      {canDeliver && <button type="button" disabled={busy} onClick={() => onMarkDelivered(order.id)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{busy ? 'Updating order…' : 'Mark Service Delivered'}</button>}
+      {canRelease && <button type="button" disabled={isBusy} onClick={() => void runAction(onApproveRelease)} className="mt-5 w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-[#071610] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{isBusy ? 'Processing payout…' : 'Approve & Release Payout'}</button>}
+      {canStart && <button type="button" disabled={isBusy} onClick={() => void runAction(onStartWork)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{isBusy ? 'Updating order…' : 'Start Work'}</button>}
+      {canDeliver && <button type="button" disabled={isBusy} onClick={() => void runAction(onMarkDelivered)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{isBusy ? 'Updating order…' : 'Mark Service Delivered'}</button>}
+      {actionError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">{actionError}</p>}
+      {order.privateDetailsUnlocked && <div className="mt-5 rounded-xl border border-white/10 bg-black/15 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Private booking details</p><p className="mt-2 text-xs leading-5 text-slate-200">{order.booking_details.projectBrief}</p><p className="mt-2 text-[11px] text-slate-400">{order.booking_details.scheduledDate} · {order.booking_details.scheduledTime} · {order.booking_details.durationHours}h</p>{order.service_type === 'PHYSICAL' && order.booking_details.locationAddress && <p className="mt-1 text-[11px] text-slate-400">Location: {order.booking_details.locationAddress}</p>}</div>}
       {order.status === 'COMPLETED_RELEASED' && <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-emerald-300"><BadgeCheck className="h-4 w-4" /> Provider transfer completed. Reference: {order.whop_transfer_id ?? 'confirmed'}</p>}
       <p className="mt-4 text-[10px] leading-4 text-slate-500">Payment confirmation means Whop reports the charge as successful. This tracker does not represent a segregated or regulated escrow account; payout depends on Whop transfer eligibility and availability.</p>
     </section>
