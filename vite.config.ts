@@ -2,16 +2,31 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  // Read server-side build environment variables without requiring the VITE_ prefix.
+  // Firebase web configuration is public client configuration, not a private credential.
+  const env = loadEnv(mode, process.cwd(), '');
+  const firebaseConfig = {
+    apiKey: env.FIREBASE_API_KEY,
+    authDomain: env.FIREBASE_AUTH_DOMAIN,
+    projectId: env.FIREBASE_PROJECT_ID,
+    storageBucket: env.FIREBASE_STORAGE_BUCKET,
+    appId: env.FIREBASE_APP_ID,
+    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID,
+    firestoreDatabaseId: env.FIREBASE_DATABASE_ID || undefined,
+  };
+
   return {
+    define: {
+      __FIREBASE_CONFIG__: JSON.stringify(firebaseConfig),
+    },
     plugins: [
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // "/src/assets/images/..." still resolve in production.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -35,9 +50,7 @@ export default defineConfig(() => {
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };
