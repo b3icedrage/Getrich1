@@ -36,7 +36,7 @@ The Whop API key needs checkout configuration creation, payment read, `payout:tr
 
 Save that endpoint's signing secret as `WHOP_WEBHOOK_SECRET`.
 
-The Firebase server routes require `FIREBASE_SERVICE_ACCOUNT_JSON` in Vercel. The GitHub Actions Firebase deployment also requires the repository secret with that name. Firestore rules and indexes are deployed by the Firebase workflow when changes reach `main`.
+The Firebase server routes require `FIREBASE_SERVICE_ACCOUNT_JSON` in Vercel. The GitHub Actions Firebase deployment also requires the repository secret with that name. The service account must have permission to inspect/use Google APIs (grant `roles/serviceusage.serviceUsageConsumer`) as well as permission to deploy Firestore rules/indexes; the previous deployment attempt reached Google but was denied with a 403 on `serviceusage.services.get`. Firestore rules and indexes are deployed by the Firebase workflow when changes reach `main`.
 
 ## Important payment boundary
 
