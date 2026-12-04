@@ -431,6 +431,76 @@ function MarketplaceApp() {
     setActiveTab('bookings');
   };
 
+  // Whop redirects back with payment_id/status. Only a server-verified receipt can confirm a booking.
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentId = params.get('payment_id') || params.get('payment');
+    const status = params.get('status');
+    if (!paymentId || !/^pay_[A-Za-z0-9]+$/.test(paymentId) || (status && !['success', 'succeeded'].includes(status))) return;
+
+    const pendingKeys = Object.keys(localStorage).filter((key) => key.startsWith('getrich1:whop-checkout:'));
+    if (pendingKeys.length !== 1) {
+      setSignInModalOpen(false);
+      window.alert('Payment return received. Sign in with the account used for this booking, or contact support if your pending booking is not found.');
+      return;
+    }
+
+    const storageKey = pendingKeys[0];
+    const processingKey = `getrich1:whop-processing:${paymentId}`;
+    if (sessionStorage.getItem(processingKey) === '1') return;
+    sessionStorage.setItem(processingKey, '1');
+
+    void (async () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as {
+          booking?: ServiceBooking;
+          verificationToken?: string;
+          amountCents?: number;
+        } | null;
+        if (!saved?.booking || !saved.verificationToken || !saved.amountCents) {
+          throw new Error('The pending booking details could not be recovered on this device.');
+        }
+
+        const verifyRes = await fetch('/api/whop/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paymentId,
+            checkoutId: saved.booking.whopCheckoutId,
+            amountCents: saved.amountCents,
+            verificationToken: saved.verificationToken,
+          }),
+        });
+        const result = await verifyRes.json().catch(() => ({})) as { verified?: boolean; error?: string; pending?: boolean };
+        if (verifyRes.status === 202 || result.pending) {
+          window.alert('Whop is still processing this payment. Your booking has not been confirmed yet. Please refresh in a few moments.');
+          return;
+        }
+        if (!verifyRes.ok || result.verified !== true) {
+          throw new Error(result.error || 'Whop could not verify this payment.');
+        }
+
+        await handleConfirmBooking({
+          ...saved.booking,
+          paymentStatus: 'paid',
+          status: 'confirmed',
+        });
+        localStorage.removeItem(storageKey);
+        params.delete('payment_id');
+        params.delete('payment');
+        params.delete('status');
+        const cleanQuery = params.toString();
+        window.history.replaceState({}, '', window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash);
+        window.alert('Payment verified by Whop. Your booking is confirmed.');
+      } catch (error) {
+        window.alert(error instanceof Error ? error.message : 'Payment verification failed. Your booking remains pending.');
+      } finally {
+        sessionStorage.removeItem(processingKey);
+      }
+    })();
+  }, [authReady, firebaseUser]);
+
   const handleUpdateBookingStatus = async (
     bookingId: string,
     nextStatus: BookingStatus
