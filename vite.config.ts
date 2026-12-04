@@ -9,13 +9,12 @@ export default defineConfig(({mode}) => {
   // Firebase web configuration is public client configuration, not a private credential.
   const env = loadEnv(mode, process.cwd(), '');
   const firebaseConfig = {
-    apiKey: env.FIREBASE_API_KEY,
-    authDomain: env.FIREBASE_AUTH_DOMAIN,
-    projectId: env.FIREBASE_PROJECT_ID,
-    storageBucket: env.FIREBASE_STORAGE_BUCKET,
-    appId: env.FIREBASE_APP_ID,
-    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID,
-    firestoreDatabaseId: env.FIREBASE_DATABASE_ID || 'ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72',
+    apiKey: env.FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY,
+    authDomain: env.FIREBASE_AUTH_DOMAIN || env.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID,
+    storageBucket: env.FIREBASE_STORAGE_BUCKET || env.VITE_FIREBASE_STORAGE_BUCKET,
+    appId: env.FIREBASE_APP_ID || env.VITE_FIREBASE_APP_ID,
+    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   };
 
   return {
