@@ -15,7 +15,7 @@ export default defineConfig(({mode}) => {
     storageBucket: env.FIREBASE_STORAGE_BUCKET,
     appId: env.FIREBASE_APP_ID,
     messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID,
-    firestoreDatabaseId: env.FIREBASE_DATABASE_ID || undefined,
+    firestoreDatabaseId: env.FIREBASE_DATABASE_ID || 'ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72',
   };
 
   return {
