@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/expire-deliverables",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
