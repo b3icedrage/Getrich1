@@ -475,6 +475,19 @@ export async function createWhopSubscriptionCheckout(params: {
   const companyId = process.env.WHOP_COMPANY_ID?.trim();
 
   if (apiKey && companyId) {
+    // Renewal plans must be attached to a Whop product. Create/reuse the
+    // marketplace product and recurring variant before creating checkout.
+    const variantId = await ensureWhopVariantId({
+      apiKey,
+      companyId,
+      cacheKey: `subscription:${companyId}:${params.planId}`,
+      billingType: 'renewal',
+      initialPriceDollars: 0,
+      renewalPriceDollars: Number((plan.monthlyPriceCents / 100).toFixed(2)),
+      billingPeriodDays: 30,
+      title: `Getrich1 ${plan.name}`,
+    });
+
     const response = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
       method: 'POST',
       headers: {
@@ -483,15 +496,16 @@ export async function createWhopSubscriptionCheckout(params: {
         'Api-Version-Date': '2026-12-04',
         'Idempotency-Key': `getrich1-sub-${params.planId}-${crypto.randomUUID()}`,
       },
-      body: JSON.stringify(
-        buildSubscriptionCheckoutPayload({
-          companyId,
-          planId: params.planId,
-          userId: params.userId,
-          monthlyPriceCents: plan.monthlyPriceCents,
-          redirectUrl: params.redirectUrl,
-        })
-      ),
+      body: JSON.stringify({
+        account_id: companyId,
+        variant_id: variantId,
+        redirect_url: params.redirectUrl,
+        mode: 'payment',
+        metadata: {
+          user_id: params.userId,
+          plan_id: params.planId,
+        },
+      }),
     });
 
     if (!response.ok) {
