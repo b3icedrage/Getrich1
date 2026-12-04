@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Clock3, LockKeyhole, PackageCheck, Play, ShieldCheck, Wallet } from 'lucide-react';
 import type { MarketplaceOrder, OrderStatus } from '../utils/orders';
+import { OrderChat } from './OrderChat';
 
 export type EscrowOrderStatus = OrderStatus;
 export type EscrowOrder = MarketplaceOrder;
@@ -78,6 +79,18 @@ export function OrderEscrowTracker({
         </div>
       </div>
 
+      {order.status !== 'PENDING_PAYMENT' && (
+        <div className="mt-5 rounded-2xl border border-slate-700 bg-slate-900/40 p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">Private booking details</h3>
+          <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-200">{order.booking_details.project_brief}</p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-400">
+            <span>Scheduled: {order.booking_details.scheduled_date} · {order.booking_details.time_slot}</span>
+            <span>Duration: {order.booking_details.duration_hours} hour(s)</span>
+            {order.service_type === 'PHYSICAL' && order.booking_details.address && <span>Location: {order.booking_details.address}</span>}
+          </div>
+        </div>
+      )}
+
       <ol className="mt-8 space-y-5 sm:flex sm:items-start sm:space-y-0">
         {steps.map((step, index) => {
           const Icon = step.icon;
@@ -101,6 +114,10 @@ export function OrderEscrowTracker({
       <div className="mt-7 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-3.5">
         <p className="flex items-start gap-2 text-[11px] leading-5 text-amber-100/75"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /> This is an escrow-style delayed-transfer workflow, not a segregated or regulated escrow account. Payment is verified by Whop into Guildwork’s platform account; release depends on Whop balance availability and transfer approval.</p>
       </div>
+
+      {order.status !== 'PENDING_PAYMENT' && (isBuyer || isProvider) && (
+        <OrderChat orderId={order.id} currentUserId={currentUserId} />
+      )}
 
       {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-xs text-rose-200">{error}</p>}
       <div className="mt-5 flex flex-wrap gap-3">
