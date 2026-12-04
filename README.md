@@ -28,7 +28,7 @@ Add these under Project → Settings → Environment Variables (Production):
 - `FIREBASE_DATABASE_ID` — Firestore database ID; defaults to `ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72`.
 - `CRON_SECRET` — a random secret used by the scheduled 72-hour cleanup endpoint (already configured in Vercel).
 
-The Firebase service account needs permission to verify Firebase ID tokens, read/write both the named marketplace database and the default authorization-mirror database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles. The Firebase project must also have a `(default)` Firestore database provisioned; the app's marketplace database is a separate named database.
+The Firebase service account needs permission to verify Firebase ID tokens, read/write both the named marketplace database and the default authorization-mirror database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles. The Firebase project must also have a `(default)` Firestore database provisioned; the app's marketplace database is a separate named database. On first Storage Rules deployment, approve Firebase's prompt to enable Storage Rules access to Firestore.
 
 ### GitHub Actions secrets for publishing Firebase rules
 
