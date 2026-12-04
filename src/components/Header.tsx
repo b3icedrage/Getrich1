@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
-export type ActiveTab = 'directory' | 'bookings' | 'notifications' | 'profile' | 'subscriptions';
+export type ActiveTab = 'directory' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -30,6 +30,7 @@ export function Header({
     { id: 'directory', label: 'Directory' },
     { id: 'bookings', label: 'My Bookings' },
     { id: 'notifications', label: unreadNotifications > 0 ? `Notifications (${unreadNotifications > 99 ? '99+' : unreadNotifications})` : 'Notifications' },
+    { id: 'payouts', label: 'Seller Payouts' },
     { id: 'profile', label: hasProfile ? 'My Profile' : 'Become a Pro' },
     { id: 'subscriptions', label: 'Subscriptions' },
   ];
