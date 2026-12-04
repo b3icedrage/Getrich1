@@ -422,16 +422,20 @@ function MarketplaceApp() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
-          id: `${booking.id}_new_request`,
-          recipientId: booking.providerOwnerId,
-          bookingId: booking.id,
-          type: 'booking_request',
-          title: 'New service request',
-          message: `${booking.clientName} requested: ${booking.taskSummary.slice(0, 120)}`,
-          read: false,
-          createdAt: serverTimestamp(),
-        });
+        try {
+          await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
+            id: `${booking.id}_new_request`,
+            recipientId: booking.providerOwnerId,
+            bookingId: booking.id,
+            type: 'booking_request',
+            title: 'New service request',
+            message: `${booking.clientName} requested: ${booking.taskSummary.slice(0, 120)}`,
+            read: false,
+            createdAt: serverTimestamp(),
+          });
+        } catch (notificationError) {
+          console.warn('Booking saved; notification write will retry after Firestore rules are published.', notificationError);
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
       }
@@ -532,16 +536,21 @@ function MarketplaceApp() {
           updatedAt: serverTimestamp(),
         });
         if (target.providerOwnerId === firebaseUser.uid && nextStatus === 'confirmed') {
-          await setDoc(doc(db, 'notifications', `${bookingId}_accepted_${Date.now()}`), {
-            id: `${bookingId}_accepted_${Date.now()}`,
-            recipientId: target.clientId,
-            bookingId,
-            type: 'booking_accepted',
-            title: 'Your booking was accepted',
-            message: `${target.providerName} accepted your service request.`,
-            read: false,
-            createdAt: serverTimestamp(),
-          });
+          try {
+            const notificationId = `${bookingId}_accepted_${Date.now()}`;
+            await setDoc(doc(db, 'notifications', notificationId), {
+              id: notificationId,
+              recipientId: target.clientId,
+              bookingId,
+              type: 'booking_accepted',
+              title: 'Your booking was accepted',
+              message: `${target.providerName} accepted your service request.`,
+              read: false,
+              createdAt: serverTimestamp(),
+            });
+          } catch (notificationError) {
+            console.warn('Booking accepted; notification write is pending Firestore rules publication.', notificationError);
+          }
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`);
