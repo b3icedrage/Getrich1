@@ -16,6 +16,7 @@ interface ProviderDetailModalProps {
   clientPlanId: WhopPlanId;
   clientId: string;
   clientName: string;
+  clientEmail?: string;
   onClose: () => void;
   onConfirmBooking: (booking: ServiceBooking) => Promise<void>;
 }
@@ -45,6 +46,7 @@ export function ProviderDetailModal({
   clientPlanId,
   clientId,
   clientName,
+  clientEmail,
   onClose,
   onConfirmBooking,
 }: ProviderDetailModalProps) {
@@ -110,6 +112,7 @@ export function ProviderDetailModal({
         id: `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
         clientId,
         clientName,
+        clientEmail,
         providerId: provider.id,
         providerOwnerId: provider.ownerId,
         providerName: provider.fullName,
