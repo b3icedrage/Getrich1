@@ -35,6 +35,7 @@ import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { SellerPayoutsView } from './components/SellerPayoutsView';
+import { applyPageSeo } from './utils/seo';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
   filterAndSortProviders,
@@ -92,6 +93,27 @@ function MarketplaceApp() {
     maxRate: 500,
     sortBy: 'recommended',
   });
+
+  useEffect(() => {
+    if (selectedProvider) {
+      applyPageSeo({
+        title: `${selectedProvider.headline} | ${selectedProvider.fullName} | Guildwork`,
+        description: selectedProvider.bio.slice(0, 160),
+      });
+      return;
+    }
+    if (activeTab === 'directory') {
+      applyPageSeo({
+        title: 'Guildwork | Find Online and Local Services',
+        description: 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Guildwork.',
+      });
+    } else {
+      applyPageSeo({
+        title: `${activeTab[0].toUpperCase()}${activeTab.slice(1)} | Guildwork`,
+        description: 'Manage your Guildwork marketplace account and services.',
+      });
+    }
+  }, [activeTab, selectedProvider]);
 
   // Check server Whop health/config
   useEffect(() => {
@@ -175,6 +197,8 @@ function MarketplaceApp() {
             whopPlanTier: (d.whopPlanTier as WhopPlanId) ?? 'starter',
             completedBookings: Number(d.completedBookings ?? 0),
             rating: Number(d.rating ?? 5.0),
+            isVerified: d.isVerified === true,
+            averageResponseHours: typeof d.averageResponseHours === 'number' ? d.averageResponseHours : undefined,
             isActive: Boolean(d.isActive),
           });
         });
