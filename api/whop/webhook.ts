@@ -1,0 +1,82 @@
+import { adminDb } from '../../server/firebase-admin.js';
+import { getWhopApiBaseUrl, verifyWhopWebhookSignature } from '../../server/whop.js';
+import { transferBookingToSeller } from '../../server/payouts.js';
+
+export const config = { api: { bodyParser: false } };
+
+async function readRawBody(req: any): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const secret = process.env.WHOP_WEBHOOK_SECRET?.trim();
+  if (!secret) return res.status(503).json({ error: 'Whop webhook secret is not configured.' });
+  try {
+    const rawBody = await readRawBody(req);
+    const headers = {
+      webhookId: String(req.headers['webhook-id'] ?? ''),
+      webhookTimestamp: String(req.headers['webhook-timestamp'] ?? ''),
+      webhookSignature: String(req.headers['webhook-signature'] ?? ''),
+    };
+    const signature = verifyWhopWebhookSignature(rawBody, headers, secret);
+    if (!signature.valid) return res.status(401).json({ error: 'Invalid Whop webhook signature.' });
+
+    const event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { id?: string } };
+    if (event.type !== 'payment.succeeded' || !event.data?.id) {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+    const apiKey = process.env.WHOP_API_KEY?.trim();
+    const companyId = process.env.WHOP_COMPANY_ID?.trim();
+    if (!apiKey || !companyId) return res.status(503).json({ error: 'Whop API credentials are not configured.' });
+
+    const paymentRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(event.data.id)}`, {
+      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' },
+    });
+    if (!paymentRes.ok) return res.status(502).json({ error: 'Could not retrieve payment from Whop.' });
+    const payment = await paymentRes.json() as {
+      id?: string; account_id?: string; checkout_configuration_id?: string | null;
+      status?: string; substatus?: string; currency?: string;
+      amount_charged?: { amount?: string | number; currency?: string };
+      refunded_amount?: { amount?: string | number } | null; auto_refunded?: boolean;
+    };
+    if (payment.account_id !== companyId || payment.status !== 'paid' || payment.substatus !== 'succeeded' ||
+        payment.auto_refunded === true || Math.abs(Number(payment.refunded_amount?.amount ?? 0)) > 0) {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+    const checkoutId = String(payment.checkout_configuration_id ?? '');
+    if (!checkoutId) return res.status(200).json({ received: true, ignored: true });
+
+    const db = adminDb();
+    const matches = await db.collection('bookings').where('whopCheckoutId', '==', checkoutId).limit(1).get();
+    if (matches.empty) return res.status(200).json({ received: true, ignored: true });
+    const bookingRef = matches.docs[0].ref;
+    const booking = matches.docs[0].data();
+    const amountCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
+    const currency = String(payment.currency ?? payment.amount_charged?.currency ?? '').toLowerCase();
+    if (amountCents !== Number(booking.totalCents) || currency !== 'usd' || booking.status !== 'delivered') {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(bookingRef);
+      if (!fresh.exists) return;
+      const current = fresh.data()!;
+      if (current.whopCheckoutId === checkoutId && current.paymentStatus !== 'paid') {
+        tx.update(bookingRef, {
+          paymentStatus: 'paid',
+          whopPaymentId: String(payment.id ?? event.data!.id),
+          payoutStatus: 'pending',
+          updatedAt: new Date(),
+        });
+      }
+    });
+    const payout = await transferBookingToSeller(bookingRef.id);
+    return res.status(200).json({ received: true, payoutStatus: payout.status });
+  } catch (error) {
+    console.error('Whop webhook processing failed:', error);
+    return res.status(500).json({ error: 'Webhook processing failed; Whop may retry.' });
+  }
+}
