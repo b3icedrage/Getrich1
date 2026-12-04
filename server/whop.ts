@@ -3,7 +3,7 @@ import {
   calculateBookingPricing,
   SUBSCRIPTION_PLANS,
   type WhopPlanId,
-} from '../src/utils/marketplace';
+} from '../src/utils/marketplace.js';
 
 export interface WhopCheckoutSession {
   checkoutId: string;
