@@ -1,26 +1,9 @@
 import React, { useState } from 'react';
-import { Check, Circle, Clock3, LockKeyhole, PackageCheck, Play, ShieldCheck, Wallet } from 'lucide-react';
+import { Check, Clock3, LockKeyhole, PackageCheck, Play, ShieldCheck, Wallet } from 'lucide-react';
+import type { MarketplaceOrder, OrderStatus } from '../utils/orders';
 
-export type EscrowOrderStatus = 'PENDING_PAYMENT' | 'FUNDS_HELD' | 'IN_PROGRESS' | 'DELIVERED' | 'COMPLETED_RELEASED' | 'DISPUTED';
-
-export interface EscrowOrder {
-  id: string;
-  buyer_id: string;
-  provider_id: string;
-  service_type: 'ONLINE' | 'PHYSICAL';
-  total_amount: number;
-  provider_payout_amount: number;
-  platform_fee_amount: number;
-  currency: string;
-  status: EscrowOrderStatus;
-  booking_details?: {
-    scheduled_date?: string;
-    time_slot?: string;
-    project_brief?: string;
-    address?: string | null;
-  };
-  whop_transfer_id?: string | null;
-}
+export type EscrowOrderStatus = OrderStatus;
+export type EscrowOrder = MarketplaceOrder;
 
 interface OrderEscrowTrackerProps {
   order: EscrowOrder;
