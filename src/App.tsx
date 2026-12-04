@@ -465,7 +465,7 @@ function MarketplaceApp() {
             bookingId: booking.id,
             type: 'booking_request',
             title: 'New service request',
-            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`,
+            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`.slice(0, 300),
             read: false,
             createdAt: serverTimestamp(),
           });
