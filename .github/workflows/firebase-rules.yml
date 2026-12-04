@@ -31,10 +31,5 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
       - name: Deploy Firestore and Storage rules
         env:
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-        run: |
-          if [ -z "$FIREBASE_PROJECT_ID" ]; then
-            echo "Missing GitHub Actions secret FIREBASE_PROJECT_ID"
-            exit 1
-          fi
-          firebase deploy --only firestore:rules,storage --project "$FIREBASE_PROJECT_ID" --non-interactive
+          run: |
+          firebase deploy --only firestore:rules,storage --project "getrich1-bde92" --non-interactive
