@@ -37,7 +37,7 @@ export function OrderEscrowTracker({ order, currentUserId, busy = false, onAppro
   const payout = new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(order.provider_payout_amount / 100);
   const canRelease = isBuyer && ['FUNDS_HELD', 'DELIVERED'].includes(order.status) && order.status !== 'COMPLETED_RELEASED';
   const canStart = isProvider && order.status === 'FUNDS_HELD';
-  const canDeliver = isProvider && ['FUNDS_HELD', 'IN_PROGRESS'].includes(order.status);
+  const canDeliver = isProvider && order.status === 'IN_PROGRESS';
 
   return (
     <section className="rounded-2xl border border-emerald-500/25 bg-[#131B2E] p-5 text-slate-100 shadow-xl shadow-black/20 sm:p-6" aria-label="Order payment and delivery status">
