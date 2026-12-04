@@ -440,7 +440,11 @@ function MarketplaceApp() {
     if (!paymentId || !/^pay_[A-Za-z0-9]+$/.test(paymentId) || (status && !['success', 'succeeded'].includes(status))) return;
     if (!firebaseUser) { setSignInModalOpen(true); return; }
 
-    const pendingKeys = Object.keys(localStorage).filter((key) => key.startsWith('getrich1:whop-checkout:'));
+    const returnedStateId = params.get('state_id');
+    const stateStorageKey = returnedStateId ? `getrich1:whop-checkout:${returnedStateId}` : '';
+    const pendingKeys = stateStorageKey && localStorage.getItem(stateStorageKey)
+      ? [stateStorageKey]
+      : Object.keys(localStorage).filter((key) => key.startsWith('getrich1:whop-checkout:'));
     if (pendingKeys.length !== 1) {
       setSignInModalOpen(false);
       window.alert('Payment return received. Sign in with the account used for this booking, or contact support if your pending booking is not found.');
