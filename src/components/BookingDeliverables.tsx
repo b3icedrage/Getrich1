@@ -42,34 +42,37 @@ export function BookingDeliverables({
     }, (e) => setError(e.message || 'Could not load delivery files.'));
   }, [booking.id]);
 
-  const upload = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 100 * 1024 * 1024) {
+  const upload = async (selectedFiles?: FileList | null) => {
+    const filesToUpload = selectedFiles ? Array.from(selectedFiles) : [];
+    if (!filesToUpload.length) return;
+    if (filesToUpload.some((file) => file.size > 100 * 1024 * 1024)) {
       setError('Each file must be 100 MB or smaller.');
       return;
     }
     setUploading(true);
     setError('');
-    const fileId = `file_${Date.now().toString(36)}`;
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'delivery';
-    const storagePath = `bookings/${booking.id}/${fileId}/${safeName}`;
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
     try {
-      await uploadBytes(ref(storage, storagePath), file, {
-        contentType: file.type || 'application/octet-stream',
-        customMetadata: { bookingId: booking.id, fileId },
-      });
-      await setDoc(doc(db, 'bookings', booking.id, 'deliverables', fileId), {
-        fileName: file.name.slice(0, 180),
-        storagePath,
-        contentType: file.type || 'application/octet-stream',
-        size: file.size,
-        uploadedAt: serverTimestamp(),
-        expiresAt: Timestamp.fromDate(expiresAt),
-      });
+      for (const file of filesToUpload) {
+        const fileId = 'file_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'delivery';
+        const storagePath = 'bookings/' + booking.id + '/' + fileId + '/' + safeName;
+        await uploadBytes(ref(storage, storagePath), file, {
+          contentType: file.type || 'application/octet-stream',
+          customMetadata: { bookingId: booking.id, fileId },
+        });
+        await setDoc(doc(db, 'bookings', booking.id, 'deliverables', fileId), {
+          fileName: file.name.slice(0, 180),
+          storagePath,
+          contentType: file.type || 'application/octet-stream',
+          size: file.size,
+          uploadedAt: serverTimestamp(),
+          expiresAt: Timestamp.fromDate(expiresAt),
+        });
+      }
       await onSellerDelivered(booking.id, expiresAt);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed. The file may not have been saved.');
+      setError(e instanceof Error ? e.message : 'Upload failed. Some files may have been saved; review the list before retrying.');
     } finally {
       setUploading(false);
     }
@@ -117,8 +120,8 @@ export function BookingDeliverables({
       ))}
       {isSeller && booking.status === 'confirmed' && (
         <label className="mt-3 inline-flex cursor-pointer items-center rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800">
-          {uploading ? 'Uploading...' : 'Upload completed work'}
-          <input type="file" className="sr-only" disabled={uploading} onChange={(e) => { void upload(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+          {uploading ? 'Uploading...' : 'Upload completed work (multiple files)'}
+          <input type="file" className="sr-only" disabled={uploading} multiple onChange={(e) => { void upload(e.target.files); e.currentTarget.value = ''; }} />
         </label>
       )}
       {isSeller && booking.status === 'delivered' && <p className="mt-2 text-xs text-emerald-700">Delivery submitted. The buyer can approve and pay to unlock downloads.</p>}
