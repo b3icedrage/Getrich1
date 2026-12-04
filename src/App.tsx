@@ -28,6 +28,7 @@ import { ProfileOnboardingView } from './components/ProfileOnboardingView';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
+import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
   filterAndSortProviders,
@@ -71,6 +72,7 @@ function MarketplaceApp() {
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
 
   const [bookings, setBookings] = useState<ServiceBooking[]>(INITIAL_DEMO_BOOKINGS);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
   const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
   const [firstTimeOnboarding, setFirstTimeOnboarding] = useState(false);
@@ -226,6 +228,32 @@ function MarketplaceApp() {
       }
     );
 
+    const notificationsQuery = query(
+      collection(db, 'notifications'),
+      where('recipientId', '==', firebaseUser.uid)
+    );
+    const unsubNotifications = onSnapshot(
+      notificationsQuery,
+      (snapshot) => {
+        const items: AppNotification[] = [];
+        snapshot.forEach((notificationDoc) => {
+          const d = notificationDoc.data();
+          items.push({
+            id: notificationDoc.id,
+            bookingId: String(d.bookingId ?? ''),
+            type: String(d.type ?? 'booking_request'),
+            title: String(d.title ?? 'Update'),
+            message: String(d.message ?? ''),
+            read: Boolean(d.read),
+            createdAt: d.createdAt?.toDate?.()?.toISOString?.() ?? new Date().toISOString(),
+          });
+        });
+        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setNotifications(items);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
+    );
+
     const subRef = doc(db, 'subscriptions', firebaseUser.uid);
     const unsubSubscription = onSnapshot(
       subRef,
@@ -255,6 +283,7 @@ function MarketplaceApp() {
 
     return () => {
       unsubBookings();
+      unsubNotifications();
       unsubSubscription();
     };
   }, [authReady, firebaseUser]);
@@ -562,6 +591,15 @@ function MarketplaceApp() {
     }
   };
 
+  const handleMarkNotificationRead = async (notificationId: string) => {
+    if (!firebaseUser) return;
+    try {
+      await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `notifications/${notificationId}`);
+    }
+  };
+
   const handleActivatePlan = async (params: {
     planId: WhopPlanId;
     whopMembershipId: string;
@@ -643,6 +681,7 @@ function MarketplaceApp() {
         onNavigate={handleNavigate}
         isSignedIn={isSignedIn}
         hasProfile={Boolean(currentUserProfile)}
+        unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
         onOpenSignIn={() => setSignInModalOpen(true)}
         onSignOut={handleSignOut}
@@ -677,6 +716,14 @@ function MarketplaceApp() {
             currentUserId={activeUserId}
             onUpdateBookingStatus={handleUpdateBookingStatus}
             onExploreDirectory={() => setActiveTab('directory')}
+          />
+        )}
+
+        {activeTab === 'notifications' && (
+          <NotificationsView
+            notifications={notifications}
+            onOpenBooking={() => setActiveTab('bookings')}
+            onMarkRead={handleMarkNotificationRead}
           />
         )}
 
