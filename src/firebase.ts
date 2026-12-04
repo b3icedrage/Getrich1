@@ -13,6 +13,8 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  addDoc,
+  orderBy,
   doc,
   getDocFromServer,
   getDoc,
@@ -120,6 +122,8 @@ export {
   sendEmailVerification,
   signOut,
   onAuthStateChanged,
+  addDoc,
+  orderBy,
   doc,
   getDoc,
   setDoc,
