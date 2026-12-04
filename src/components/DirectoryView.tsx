@@ -1,5 +1,5 @@
 import React from 'react';
-import { BadgeCheck, CreditCard, Globe2, LockKeyhole, MapPinned, ShieldCheck, Sparkles } from 'lucide-react';
+import { Globe2, MapPinned, Sparkles } from 'lucide-react';
 import { MarketplaceHero } from './MarketplaceHero';
 import { TrustSidebar } from './TrustSidebar';
 import { ServiceCard } from './ServiceCard';
