@@ -19,7 +19,10 @@ export default async function handler(req: any, res: any) {
       if (order.buyer_id !== buyer.uid) throw new Error('FORBIDDEN');
       if (!['FUNDS_HELD', 'DELIVERED'].includes(String(order.status))) throw new Error('ORDER_NOT_RELEASABLE');
       if (order.whop_transfer_id) { orderData = { ...order, whop_transfer_id: order.whop_transfer_id }; return; }
-      if (order.payoutState === 'PROCESSING') throw new Error('PAYOUT_PROCESSING');
+      if (order.payoutState === 'PROCESSING') {
+        const startedAt = order.payoutProcessingAt?.toDate?.()?.getTime?.() ?? 0;
+        if (startedAt && Date.now() - startedAt < 120_000) throw new Error('PAYOUT_PROCESSING');
+      }
       const providerRef = db.collection('providers').doc(String(order.provider_profile_id ?? order.provider_id));
       const providerSnap = await tx.get(providerRef);
       if (!providerSnap.exists) throw new Error('PROVIDER_NOT_FOUND');
@@ -27,7 +30,7 @@ export default async function handler(req: any, res: any) {
       if (providerData.whopPayoutReady !== true || typeof providerData.whopConnectedAccountId !== 'string' || !providerData.whopConnectedAccountId.startsWith('biz_')) throw new Error('PROVIDER_PAYOUT_NOT_READY');
       const expectedPayout = Number(order.total_amount) - Number(order.platform_fee_amount);
       if (!Number.isSafeInteger(expectedPayout) || expectedPayout <= 0 || expectedPayout !== Number(order.provider_payout_amount)) throw new Error('INVALID_PAYOUT_AMOUNT');
-      tx.update(orderRef, { payoutState: 'PROCESSING', payoutIdempotenceKey: `guildwork-order-${orderId}`, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(orderRef, { payoutState: 'PROCESSING', payoutProcessingAt: FieldValue.serverTimestamp(), payoutIdempotenceKey: `guildwork-order-${orderId}`, updatedAt: FieldValue.serverTimestamp() });
       orderData = order;
     });
 
