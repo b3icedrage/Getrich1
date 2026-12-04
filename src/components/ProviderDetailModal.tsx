@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Star, Calendar, ShieldCheck, Check, ExternalLink } from 'lucide-react';
+import { X, Star, Calendar, ShieldCheck, ExternalLink } from 'lucide-react';
 import {
   calculateBookingPricing,
   formatCurrencyCents,
@@ -33,6 +33,7 @@ interface CheckoutSessionResponse {
   checkoutId: string;
   mode: 'live' | 'sandbox';
   checkoutUrl?: string;
+  verificationToken?: string;
   amountCents: number;
   subtotalCents: number;
   platformFeeCents: number;
@@ -59,7 +60,6 @@ export function ProviderDetailModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [checkoutSession, setCheckoutSession] = useState<CheckoutSessionResponse | null>(null);
-  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [imgError, setImgError] = useState(false);
 
   if (!provider) return null;
@@ -119,30 +119,7 @@ export function ProviderDetailModal({
         throw new Error(body.error ?? 'Failed to initialize Whop checkout');
       }
       const session = (await res.json()) as CheckoutSessionResponse;
-      setCheckoutSession(session);
-    } catch (err) {
-      setErrors({
-        form: err instanceof Error ? err.message : 'Unable to start checkout.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCompletePayment = async () => {
-    if (!checkoutSession) return;
-    setConfirmingPayment(true);
-    setErrors({});
-    try {
-      const confirmRes = await fetch(
-        `/api/whop/checkout/${encodeURIComponent(checkoutSession.checkoutId)}/confirm`,
-        { method: 'POST' }
-      );
-      if (!confirmRes.ok) {
-        throw new Error('Could not verify Whop checkout payment');
-      }
-
-      const booking: ServiceBooking = {
+      const bookingDraft: ServiceBooking = {
         id: `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
         clientId,
         clientName,
@@ -154,29 +131,33 @@ export function ProviderDetailModal({
         timeSlot,
         durationHours,
         taskSummary: taskSummary.trim(),
-        locationDetail:
-          activeDeliveryMode === 'physical'
-            ? locationDetail.trim()
-            : 'Video link shared upon confirmation',
-        subtotalCents: checkoutSession.subtotalCents,
-        platformFeeCents: checkoutSession.platformFeeCents,
-        totalCents: checkoutSession.amountCents,
-        whopCheckoutId: checkoutSession.checkoutId,
-        paymentStatus: 'paid',
-        status: 'confirmed',
+        locationDetail: activeDeliveryMode === 'physical'
+          ? locationDetail.trim()
+          : 'Video link shared upon confirmation',
+        subtotalCents: session.subtotalCents,
+        platformFeeCents: session.platformFeeCents,
+        totalCents: session.amountCents,
+        whopCheckoutId: session.checkoutId,
+        paymentStatus: 'pending',
+        status: 'pending',
         createdAtIso: new Date().toISOString(),
       };
-
-      await onConfirmBooking(booking);
-      onClose();
+      if (!session.verificationToken) throw new Error('Secure payment verification could not be prepared.');
+      localStorage.setItem(`getrich1:whop-checkout:${session.checkoutId}`, JSON.stringify({
+        booking: bookingDraft,
+        verificationToken: session.verificationToken,
+        amountCents: session.amountCents,
+      }));
+      setCheckoutSession(session);
     } catch (err) {
       setErrors({
-        form: err instanceof Error ? err.message : 'Payment confirmation failed.',
+        form: err instanceof Error ? err.message : 'Unable to start checkout.',
       });
     } finally {
-      setConfirmingPayment(false);
+      setSubmitting(false);
     }
   };
+
 
   return (
     <div
@@ -333,34 +314,24 @@ export function ProviderDetailModal({
                 {checkoutSession.checkoutUrl?.startsWith('https://') && (
                   <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg space-y-2">
                     <p className="text-xs text-blue-900">
-                      Live Whop checkout link ready. Complete payment on Whop, then confirm below.
+                      Complete payment on Whop. You will be returned here and Getrich1 will verify the receipt directly with Whop before confirming the booking.
                     </p>
                     <a
                       href={checkoutSession.checkoutUrl}
-                      target="_blank"
+                      target="_self"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2"
                     >
-                      <span>Open Whop Hosted Checkout</span>
+                      <span>Continue to secure Whop checkout</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
                 )}
 
                 <div className="flex flex-col gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleCompletePayment}
-                    disabled={confirmingPayment}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>
-                      {confirmingPayment
-                        ? 'Verifying Whop Payment...'
-                        : `Pay ${formatCurrencyCents(checkoutSession.amountCents)} via Whop`}
-                    </span>
-                  </button>
+                  <p className="text-xs text-zinc-500">
+                    Do not close the checkout early. Your booking remains pending until Whop confirms the payment.
+                  </p>
                   <button
                     type="button"
                     onClick={() => setCheckoutSession(null)}
