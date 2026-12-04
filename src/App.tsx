@@ -202,6 +202,7 @@ function MarketplaceApp() {
             id: docSnap.id,
             clientId: String(d.clientId ?? ''),
             clientName: String(d.clientName ?? ''),
+            clientEmail: String(d.clientEmail ?? ''),
             providerId: String(d.providerId ?? ''),
             providerOwnerId: String(d.providerOwnerId ?? ''),
             providerName: String(d.providerName ?? ''),
@@ -438,6 +439,7 @@ function MarketplaceApp() {
           id: booking.id,
           clientId: firebaseUser.uid,
           clientName: booking.clientName,
+          clientEmail: booking.clientEmail ?? firebaseUser.email ?? '',
           providerId: booking.providerId,
           providerOwnerId: booking.providerOwnerId,
           providerName: booking.providerName,
@@ -463,7 +465,7 @@ function MarketplaceApp() {
             bookingId: booking.id,
             type: 'booking_request',
             title: 'New service request',
-            message: `${booking.clientName} requested: ${booking.taskSummary.slice(0, 120)}`,
+            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`,
             read: false,
             createdAt: serverTimestamp(),
           });
@@ -816,6 +818,7 @@ function MarketplaceApp() {
         clientPlanId={subscription.planId}
         clientId={activeUserId}
         clientName={activeUserName}
+        clientEmail={firebaseUser?.email ?? ''}
         onClose={() => setSelectedProvider(null)}
         onConfirmBooking={handleConfirmBooking}
       />
