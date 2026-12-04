@@ -24,6 +24,7 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="truncate text-sm font-semibold text-zinc-950">{provider.fullName}</h3>
+              {provider.isSeed === true && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Sample listing</span>}
               {provider.isVerified === true && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800" title="Identity verification completed">
                   <BadgeCheck className="h-3 w-3" /> Verified Pro
@@ -42,8 +43,14 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-zinc-100 pt-3 text-xs text-zinc-600">
-          <span className="inline-flex items-center gap-1 font-medium text-zinc-800"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />{provider.rating.toFixed(1)}</span>
-          <span>{provider.completedBookings} jobs completed</span>
+          {provider.isSeed === true ? (
+            <span className="text-amber-800">Preview metrics · not customer reviews</span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 font-medium text-zinc-800"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />{provider.rating.toFixed(1)}</span>
+              <span>{provider.completedBookings} jobs completed</span>
+            </>
+          )}
           <span>{formatServiceModeLabel(provider.serviceMode)}</span>
           {typeof provider.averageResponseHours === 'number' && provider.averageResponseHours >= 0 && (
             <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />Replies in ~{provider.averageResponseHours < 1 ? 'under 1 hour' : `${Math.round(provider.averageResponseHours)} hours`}</span>
