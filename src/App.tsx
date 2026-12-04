@@ -540,7 +540,7 @@ function MarketplaceApp() {
     setFirstTimeOnboarding(false);
   };
 
-  const postOrderAction = async (orderId: string, action: 'release' | 'delivered') => {
+  const postOrderAction = async (orderId: string, action: 'release' | 'start' | 'delivered') => {
     if (!firebaseUser) { setSignInModalOpen(true); return; }
     const token = await firebaseUser.getIdToken();
     const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/${action}`, {
@@ -553,6 +553,7 @@ function MarketplaceApp() {
   };
 
   const handleReleaseOrder = (orderId: string) => postOrderAction(orderId, 'release');
+  const handleStartOrderWork = (orderId: string) => postOrderAction(orderId, 'start');
   const handleMarkOrderDelivered = (orderId: string) => postOrderAction(orderId, 'delivered');
 
   // Verify buyer-approved delivery payments on the server after Whop redirects back.
@@ -820,7 +821,7 @@ function MarketplaceApp() {
           <section className="mx-auto max-w-[1200px] space-y-4 px-6 pt-8">
             <div><h2 className="text-xl font-extrabold text-white">Paid orders</h2><p className="mt-1 text-xs text-guild-400">Track payment confirmation, delivery and provider payout.</p></div>
             {orders.map((order) => (
-              <OrderEscrowTracker key={order.id} order={order} currentUserId={activeUserId} onApproveRelease={handleReleaseOrder} onMarkDelivered={handleMarkOrderDelivered} />
+              <OrderEscrowTracker key={order.id} order={order} currentUserId={activeUserId} onApproveRelease={handleReleaseOrder} onStartWork={handleStartOrderWork} onMarkDelivered={handleMarkOrderDelivered} />
             ))}
           </section>
         )}
