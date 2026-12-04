@@ -26,7 +26,9 @@ export default async function handler(req: any, res: any) {
         if (order.status === 'COMPLETED_RELEASED') return { state: 'released', transferId: order.whop_transfer_id };
         throw Object.assign(new Error('This order is not ready for payout release.'), { statusCode: 409 });
       }
-      if (order.whop_transfer_id) return { state: 'released', transferId: order.whop_transfer_id };
+      if (order.whop_transfer_id && order.payout_status === 'SUCCEEDED') return { state: 'released', transferId: order.whop_transfer_id };
+      if (order.whop_transfer_id && order.payout_status === 'PROCESSING') return { state: 'processing', transferId: order.whop_transfer_id };
+      if (order.whop_transfer_id && order.payout_status === 'FAILED') throw Object.assign(new Error('Whop marked this transfer failed. Resolve or retry the existing transfer in Whop; Guildwork will not create a second payout.'), { statusCode: 409 });
       if (order.payout_status === 'PROCESSING') {
         const started = typeof order.payout_processing_at?.toMillis === 'function'
           ? order.payout_processing_at.toMillis()
@@ -94,15 +96,18 @@ export default async function handler(req: any, res: any) {
     });
     const transfer = await transferRes.json().catch(() => ({})) as { id?: string; status?: string; error?: { message?: string } };
     if (!transferRes.ok || !transfer.id) throw new Error(transfer.error?.message || 'Whop did not confirm the payout transfer.');
-
-    await orderRef.update({
-      whop_transfer_id: transfer.id,
-      payout_status: 'SUCCEEDED',
-      status: 'COMPLETED_RELEASED',
-      released_at: new Date(),
-      updated_at: new Date(),
-    });
-    return res.status(200).json({ status: 'COMPLETED_RELEASED', transferId: transfer.id, providerPayoutAmount: payoutAmount, currency: order.currency });
+    if (transfer.status === 'succeeded') {
+      await orderRef.update({
+        whop_transfer_id: transfer.id,
+        payout_status: 'SUCCEEDED',
+        status: 'COMPLETED_RELEASED',
+        released_at: new Date(),
+        updated_at: new Date(),
+      });
+      return res.status(200).json({ status: 'COMPLETED_RELEASED', transferId: transfer.id, providerPayoutAmount: payoutAmount, currency: order.currency });
+    }
+    await orderRef.update({ whop_transfer_id: transfer.id, payout_status: transfer.status === 'failed' ? 'FAILED' : 'PROCESSING', updated_at: new Date() });
+    return res.status(202).json({ status: transfer.status === 'failed' ? 'FAILED' : 'PROCESSING', transferId: transfer.id, message: 'Whop is processing the transfer. Guildwork will update the order when Whop confirms the result.' });
   } catch (error) {
     const statusCode = Number((error as any)?.statusCode) || 503;
     if (activeOrderRef && payoutClaimed) {
