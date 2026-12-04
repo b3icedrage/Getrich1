@@ -772,7 +772,7 @@ function MarketplaceApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-50 text-zinc-950">
+    <div className="min-h-screen flex flex-col bg-guild-950 text-guild-100">
       <Header
         activeTab={activeTab}
         onNavigate={handleNavigate}
@@ -841,28 +841,28 @@ function MarketplaceApp() {
         )}
       </main>
 
-      <footer className="border-t border-zinc-200 bg-white">
-        <div className="max-w-[1200px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+      <footer className="border-t border-guild-800 bg-guild-950">
+        <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-6 py-6 text-xs text-guild-500 sm:flex-row">
           <span>Guildwork · Online &amp; Physical Service Marketplace</span>
           <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => setActiveTab('directory')}
-              className="hover:text-zinc-900 cursor-pointer"
+              className="cursor-pointer transition-colors hover:text-emerald-300"
             >
               Directory
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
-              className="hover:text-zinc-900 cursor-pointer"
+              className="cursor-pointer transition-colors hover:text-emerald-300"
             >
               Become a Pro
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('subscriptions')}
-              className="hover:text-zinc-900 cursor-pointer"
+              className="cursor-pointer transition-colors hover:text-emerald-300"
             >
               Whop Billing
             </button>
