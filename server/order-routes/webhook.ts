@@ -79,7 +79,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const paymentRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(event.data.id)}`, {
-      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04-1' },
     });
     if (!paymentRes.ok) return res.status(502).json({ error: 'Could not retrieve payment from Whop.' });
     const payment = await paymentRes.json() as {
