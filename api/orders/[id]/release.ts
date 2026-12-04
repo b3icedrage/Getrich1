@@ -57,7 +57,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const ledgerRes = await fetch(`${getWhopApiBaseUrl()}/ledger_accounts/${encodeURIComponent(connectedAccountId)}`, {
-      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04-1' },
     });
     if (!ledgerRes.ok) throw new Error('Whop could not verify the provider payout account.');
     const ledger = await ledgerRes.json() as { payout_account_details?: { latest_verification?: { status?: string } | null } };
@@ -81,7 +81,7 @@ export default async function handler(req: any, res: any) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'Api-Version-Date': '2026-12-04',
+        'Api-Version-Date': '2026-12-04-1',
       },
       body: JSON.stringify({
         amount: payoutAmount,
