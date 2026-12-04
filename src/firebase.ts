@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -21,10 +21,23 @@ import {
   serverTimestamp,
   or,
 } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+
+declare const __FIREBASE_CONFIG__: FirebaseOptions & {
+  firestoreDatabaseId?: string;
+};
+
+const firebaseConfig = __FIREBASE_CONFIG__;
+
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId) {
+  throw new Error(
+    'Firebase configuration is missing. Check FIREBASE_API_KEY, FIREBASE_PROJECT_ID, and FIREBASE_APP_ID in Vercel.'
+  );
+}
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = firebaseConfig.firestoreDatabaseId
+  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+  : getFirestore(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
