@@ -49,7 +49,7 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
           {provider.isSeed === true ? <span className="font-medium text-amber-300">Sample listing · metrics not verified</span> : <span className="font-semibold text-guild-100">{provider.completedBookings.toLocaleString()} jobs completed</span>}
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-mono text-lg font-extrabold tabular-nums text-white">$ {provider.hourlyRate}<span className="font-sans text-xs font-medium text-guild-400"> / hr</span></p>
+          <p className="font-mono text-lg font-extrabold tabular-nums text-white">${provider.hourlyRate}<span className="font-sans text-xs font-medium text-guild-400"> / hr</span></p>
           <p className="text-[10px] text-guild-500">Starting rate</p>
         </div>
       </div>
