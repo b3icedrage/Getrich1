@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { BookingDeliverables } from './BookingDeliverables';
+import { OrderEscrowTracker } from './OrderEscrowTracker';
+import type { MarketplaceOrder } from '../utils/orders';
 import {
   formatCurrencyCents,
   type BookingStatus,
@@ -8,7 +10,11 @@ import {
 
 interface BookingsViewProps {
   bookings: ServiceBooking[];
+  orders?: MarketplaceOrder[];
   currentUserId: string;
+  onStartOrderWork?: (orderId: string) => Promise<void>;
+  onDeliverOrder?: (orderId: string) => Promise<void>;
+  onReleaseOrder?: (orderId: string) => Promise<void>;
   onUpdateBookingStatus: (bookingId: string, nextStatus: BookingStatus) => Promise<void>;
   onSellerDelivered: (bookingId: string, expiresAt: Date) => Promise<void>;
   onApproveAndPay: (bookingId: string) => Promise<void>;
@@ -20,7 +26,11 @@ type BookingFilterTab = 'all' | 'upcoming' | 'completed' | 'cancelled';
 
 export function BookingsView({
   bookings,
+  orders = [],
   currentUserId,
+  onStartOrderWork,
+  onDeliverOrder,
+  onReleaseOrder,
   onUpdateBookingStatus,
   onSellerDelivered,
   onApproveAndPay,
@@ -82,6 +92,25 @@ export function BookingsView({
           ))}
         </div>
       </div>
+
+      {orders.length > 0 && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-white">Escrow-style orders</h2>
+            <p className="mt-1 text-xs text-slate-400">Track payment confirmation, delivery and buyer-approved provider payouts.</p>
+          </div>
+          {orders.map((order) => (
+            <OrderEscrowTracker
+              key={order.id}
+              order={order}
+              currentUserId={currentUserId}
+              onStartWork={onStartOrderWork}
+              onMarkDelivered={onDeliverOrder}
+              onReleasePayout={onReleaseOrder}
+            />
+          ))}
+        </div>
+      )}
 
       {filteredBookings.length === 0 ? (
         <div className="bg-white border border-zinc-200 rounded-xl p-12 text-center">
