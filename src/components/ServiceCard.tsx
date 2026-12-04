@@ -8,9 +8,14 @@ interface ServiceCardProps {
   onSelect: (provider: ProviderProfile) => void;
 }
 
+function providerSlug(value: string): string {
+  return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'service';
+}
+
 export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const initials = provider.fullName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
+  const publicPageUrl = provider.isSeed === true ? null : '/services/' + providerSlug(provider.headline) + '--' + encodeURIComponent(provider.id);
 
   return (
     <article className="group flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lg hover:shadow-zinc-900/5">
@@ -63,9 +68,12 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
           <p className="font-mono text-lg font-semibold tabular-nums text-zinc-950">${provider.hourlyRate}<span className="font-sans text-xs font-normal text-zinc-500"> / hour</span></p>
           <p className="text-[10px] text-zinc-500">Starting hourly rate</p>
         </div>
-        <button type="button" onClick={() => onSelect(provider)} className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700">
-          View profile <ArrowUpRight className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex flex-col items-end gap-2">
+          <button type="button" onClick={() => onSelect(provider)} className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700">
+            View profile <ArrowUpRight className="h-3.5 w-3.5" />
+          </button>
+          {publicPageUrl && <a href={publicPageUrl} className="text-[11px] font-medium text-blue-700 hover:text-blue-900">Public page ↗</a>}
+        </div>
       </div>
     </article>
   );
