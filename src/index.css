@@ -1,24 +1,67 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: dark;
+  --guild-bg: #080f16;
+  --guild-surface: #101b25;
+  --guild-surface-raised: #14232d;
+  --guild-border: #263943;
+  --guild-text: #f4f8f7;
+  --guild-muted: #9aadb0;
+  --guild-emerald: #10b981;
+  --guild-emerald-bright: #34d399;
+  --guild-gold: #fbbf24;
+  --guild-trust-start: #0f292e;
+  --guild-trust-end: #131b2e;
+}
+
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-guild-950: #080f16;
+  --color-guild-900: #101b25;
+  --color-guild-850: #14232d;
+  --color-guild-800: #1b303a;
+  --color-guild-700: #263943;
+  --color-guild-500: #71878b;
+  --color-guild-400: #9aadb0;
+  --color-guild-100: #e5efed;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-gold-400: #fbbf24;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background: var(--guild-bg);
+  }
+
+  body {
+    min-width: 320px;
+    margin: 0;
+    background: var(--guild-bg);
+    color: var(--guild-text);
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
 
+  button, input, select, textarea {
+    font: inherit;
+  }
+
   :focus-visible {
-    outline: 2px solid #1d4ed8;
-    outline-offset: 2px;
+    outline: 2px solid var(--guild-emerald-bright);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: rgb(16 185 129 / 28%);
+    color: #f4f8f7;
   }
 }
 
