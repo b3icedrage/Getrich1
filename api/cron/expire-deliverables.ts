@@ -1,4 +1,4 @@
-import { adminBucket, adminDb } from '../../server/firebase-admin.js';
+import { adminBucket, adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
 import { Timestamp } from 'firebase-admin/firestore';
 
 export default async function handler(req: any, res: any) {
@@ -25,6 +25,13 @@ export default async function handler(req: any, res: any) {
       const bookingRef = item.ref.parent.parent;
       await item.ref.delete();
       if (bookingRef) {
+        await adminDefaultDb().collection('storageBookings').doc(bookingRef.id)
+          .collection('deliverables').doc(item.id).delete().catch(() => undefined);
+        const remainingMirrorFiles = await adminDefaultDb().collection('storageBookings').doc(bookingRef.id)
+          .collection('deliverables').limit(1).get();
+        if (remainingMirrorFiles.empty) {
+          await adminDefaultDb().collection('storageBookings').doc(bookingRef.id).delete().catch(() => undefined);
+        }
         const booking = await bookingRef.get();
         if (booking.exists && booking.data()?.status === 'delivered' && booking.data()?.paymentStatus !== 'paid') {
           await bookingRef.update({ status: 'confirmed', deliverablesExpireAt: null, updatedAt: Timestamp.now() });
