@@ -102,7 +102,8 @@ service cloud.firestore {
         'id', 'clientId', 'clientName', 'providerId', 'providerOwnerId', 'providerName',
         'serviceMode', 'scheduledDate', 'timeSlot', 'durationHours', 'taskSummary',
         'locationDetail', 'subtotalCents', 'platformFeeCents', 'totalCents',
-        'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt'
+        'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt',
+        'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId'
       ])
       && isValidId(data.id)
       && isValidId(data.clientId)
@@ -121,9 +122,12 @@ service cloud.firestore {
       && data.totalCents is number && data.totalCents >= 100
       && data.whopCheckoutId is string && data.whopCheckoutId.size() >= 3 && data.whopCheckoutId.size() <= 128
       && data.paymentStatus in ['pending', 'paid', 'refunded']
-      && data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+      && data.status in ['pending', 'confirmed', 'delivered', 'completed', 'cancelled']
       && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
+      && data.updatedAt is timestamp
+      && (!data.keys().hasAny(['deliverablesExpireAt']) || data.deliverablesExpireAt is timestamp)
+      && (!data.keys().hasAny(['payoutStatus']) || data.payoutStatus in ['not_ready', 'pending', 'processing', 'paid', 'failed'])
+      && (!data.keys().hasAny(['whopPaymentId']) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128));
     }
 
     function isValidSubscription(data) {
@@ -238,23 +242,28 @@ service cloud.firestore {
         && (
           isAdmin() ||
           (
-            existing().status in ['pending', 'confirmed']
-            && incoming().id == existing().id
-            && incoming().clientId == existing().clientId
-            && incoming().providerId == existing().providerId
-            && incoming().providerOwnerId == existing().providerOwnerId
-            && incoming().subtotalCents == existing().subtotalCents
-            && incoming().platformFeeCents == existing().platformFeeCents
-            && incoming().totalCents == existing().totalCents
-            && incoming().createdAt == existing().createdAt
+            existing().status == 'pending'
+            && existing().clientId == request.auth.uid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
             && incoming().updatedAt == request.time
-            && (
-              (existing().clientId == request.auth.uid
-                && incoming().status in ['confirmed', 'completed', 'cancelled']
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'whopCheckoutId', 'updatedAt'])) ||
-              (existing().providerOwnerId == request.auth.uid
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-            )
+          ) ||
+          (
+            existing().status == 'pending'
+            && existing().providerOwnerId == request.auth.uid
+            && incoming().status in ['confirmed', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && incoming().updatedAt == request.time
+          ) ||
+          (
+            existing().status == 'confirmed'
+            && existing().providerOwnerId == request.auth.uid
+            && incoming().status == 'delivered'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliverablesExpireAt', 'updatedAt'])
+            && incoming().deliverablesExpireAt is timestamp
+            && incoming().deliverablesExpireAt > request.time
+            && incoming().deliverablesExpireAt <= request.time + duration.value(72, 'h')
+            && incoming().updatedAt == request.time
           )
         );
       allow delete: if isValidId(bookingId) && isAdmin();
@@ -267,19 +276,18 @@ service cloud.firestore {
         && incoming().keys().hasOnly(['id', 'recipientId', 'bookingId', 'type', 'title', 'message', 'read', 'createdAt'])
         && incoming().recipientId is string
         && incoming().bookingId is string
-        && incoming().type in ['booking_request', 'booking_accepted']
+        && incoming().type in ['booking_request', 'booking_accepted', 'work_delivered', 'payment_received', 'payout_sent']
         && incoming().title is string && incoming().title.size() <= 100
         && incoming().message is string && incoming().message.size() <= 300
         && incoming().read == false
         && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
         && (
           (incoming().type == 'booking_request'
-            && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == request.auth.uid
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == incoming().recipientId)
           ||
-          (incoming().type == 'booking_accepted'
-            && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+          (incoming().type in ['booking_accepted', 'work_delivered']
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().recipientId)
         );
@@ -288,6 +296,31 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         && request.resource.data.read is bool;
       allow delete: if false;
+    }
+
+    match /bookings/{bookingId}/deliverables/{fileId} {
+      function bookingData() {
+        return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      }
+      allow get, list: if isSignedIn()
+        && (bookingData().clientId == request.auth.uid || bookingData().providerOwnerId == request.auth.uid)
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+      allow create: if isVerifiedUser()
+        && bookingData().providerOwnerId == request.auth.uid
+        && bookingData().status == 'confirmed'
+        && incoming().keys().hasAll(['fileName', 'storagePath', 'contentType', 'size', 'uploadedAt', 'expiresAt'])
+        && incoming().keys().hasOnly(['fileName', 'storagePath', 'contentType', 'size', 'uploadedAt', 'expiresAt'])
+        && incoming().fileName is string && incoming().fileName.size() <= 180
+        && incoming().storagePath is string
+        && incoming().storagePath.matches('^bookings/' + bookingId + '/' + fileId + '/[^/]+$')
+        && incoming().contentType is string
+        && incoming().size is int && incoming().size > 0 && incoming().size <= 104857600
+        && incoming().uploadedAt == request.time
+        && incoming().expiresAt is timestamp
+        && incoming().expiresAt > request.time
+        && incoming().expiresAt <= request.time + duration.value(72, 'h');
+      allow update, delete: if false;
     }
 
     match /subscriptions/{userId} {
