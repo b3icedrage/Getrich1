@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Search, SlidersHorizontal, ArrowUpRight, Star } from 'lucide-react';
-import { HERO_STUDIO_IMAGE } from '../data/seedProviders';
+import React from 'react';
+import { BadgeCheck, CreditCard, Globe2, LockKeyhole, MapPinned, ShieldCheck, Sparkles } from 'lucide-react';
+import { MarketplaceHero } from './MarketplaceHero';
+import { ServiceCard } from './ServiceCard';
 import {
   SERVICE_CATEGORIES,
-  formatServiceModeLabel,
   type DirectoryFilters,
   type ProviderProfile,
   type ServiceCategory,
@@ -18,35 +18,8 @@ interface DirectoryViewProps {
   onBecomePro: () => void;
 }
 
-function ProviderAvatar({ provider }: { provider: ProviderProfile }) {
-  const [imgError, setImgError] = useState(false);
-  const initials = provider.fullName
-    .split(' ')
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  if (!provider.avatarUrl || imgError) {
-    return (
-      <div className="w-14 h-14 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center shrink-0">
-        <span className="font-display text-sm font-semibold text-zinc-700">
-          {initials}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={provider.avatarUrl}
-      alt={provider.fullName}
-      referrerPolicy="no-referrer"
-      onError={() => setImgError(true)}
-      className="w-14 h-14 rounded-lg object-cover border border-zinc-200 shrink-0"
-    />
-  );
-}
+const DIGITAL_CATEGORIES: ServiceCategory[] = ['Engineering & Web', 'Design & Brand', 'Photography & Media', 'Operations & Finance'];
+const LOCAL_CATEGORIES: ServiceCategory[] = ['Home & Trades', 'Coaching & Wellness'];
 
 export function DirectoryView({
   providers,
@@ -56,312 +29,133 @@ export function DirectoryView({
   onSelectProvider,
   onBecomePro,
 }: DirectoryViewProps) {
-  const resetFilters = () => {
-    onFiltersChange({
-      query: '',
-      serviceMode: 'all',
-      category: 'All',
-      maxRate: 500,
-      sortBy: 'recommended',
-    });
+  const resetFilters = () => onFiltersChange({
+    query: '',
+    location: '',
+    minRating: 0,
+    serviceMode: 'all',
+    category: 'All',
+    maxRate: 500,
+    sortBy: 'recommended',
+  });
+
+  const setCategory = (category: 'All' | ServiceCategory) => {
+    onFiltersChange({ ...filters, category });
+    document.getElementById('directory-catalog')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const hasActiveFilters =
-    filters.query.trim() !== '' ||
+  const hasActiveFilters = Boolean(
+    filters.query.trim() ||
+    (filters.location ?? '').trim() ||
+    (filters.minRating ?? 0) > 0 ||
     filters.serviceMode !== 'all' ||
     filters.category !== 'All' ||
-    filters.maxRate < 500;
+    filters.maxRate < 500
+  );
 
   return (
-    <div className="space-y-12 pb-16">
-      {/* Hero Split */}
-      <section className="bg-white border-b border-zinc-200">
-        <div className="max-w-[1200px] mx-auto px-6 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-center">
-            <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.08] font-bold tracking-tight text-zinc-950 text-balance">
-              Book verified specialists for online and in-person work.
-            </h1>
-            <p className="mt-4 text-base text-zinc-600 max-w-[60ch] leading-relaxed">
-              Search by skill, delivery mode, or hourly rate. Register your own professional profile in minutes and settle every booking or membership securely through Whop.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a
-                href="#directory-catalog"
-                className="px-5 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
-              >
-                Explore Specialists
-              </a>
-              <button
-                type="button"
-                onClick={onBecomePro}
-                className="px-5 py-3 text-sm font-medium text-zinc-900 bg-zinc-100 border border-zinc-200 rounded-lg hover:bg-zinc-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                List Your Skills
-              </button>
-            </div>
+    <div className="pb-16">
+      <MarketplaceHero filters={filters} onFiltersChange={onFiltersChange} providerCount={providers.filter((provider) => provider.isActive).length} />
 
-            <dl className="mt-10 pt-6 border-t border-zinc-200 grid grid-cols-3 gap-3 sm:gap-6 max-w-lg">
-              <div>
-                <dt className="text-xs text-zinc-500 whitespace-nowrap">Specialists</dt>
-                <dd className="text-base sm:text-lg font-semibold font-mono tabular-nums text-zinc-950 mt-0.5">
-                  {providers.filter((p) => p.isActive).length}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-zinc-500 whitespace-nowrap">Delivery</dt>
-                <dd className="text-base sm:text-lg font-semibold text-zinc-950 mt-0.5 whitespace-nowrap">
-                  Online &amp; Local
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-zinc-500 whitespace-nowrap">Payments</dt>
-                <dd className="text-base sm:text-lg font-semibold text-zinc-950 mt-0.5 whitespace-nowrap">
-                  Whop Checkout
-                </dd>
-              </div>
-            </dl>
+      <section aria-label="Explore service types" className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 sm:py-14">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Two ways to get it done</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Find help that fits the job</h2>
           </div>
-
-          <div className="lg:col-span-5">
-            <div className="h-64 sm:h-80 lg:h-full w-full rounded-xl overflow-hidden border border-zinc-200 bg-zinc-100">
-              <img
-                src={HERO_STUDIO_IMAGE}
-                alt="Specialists collaborating in a modern architectural studio workshop"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
+          <button type="button" onClick={() => setCategory('All')} className="text-sm font-semibold text-blue-700 hover:text-blue-900">Browse all services</button>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'online', category: 'All' })} className={`group rounded-2xl border p-6 text-left transition-all hover:-translate-y-0.5 hover:shadow-lg ${filters.serviceMode === 'online' ? 'border-blue-700 bg-blue-50' : 'border-zinc-200 bg-white hover:border-blue-300'}`}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-800"><Globe2 className="h-5 w-5" /></span>
+            <span className="mt-5 block text-lg font-semibold text-zinc-950">Digital &amp; Remote</span>
+            <span className="mt-2 block max-w-md text-sm leading-6 text-zinc-600">Hire designers, developers, marketers, consultants and other specialists who can work from anywhere.</span>
+            <span className="mt-5 block text-xs font-semibold text-blue-700">Explore remote services →</span>
+            <span className="mt-5 flex flex-wrap gap-2">{DIGITAL_CATEGORIES.map((category) => <span key={category} onClick={(event) => { event.stopPropagation(); setCategory(category); }} className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] text-zinc-600">{category}</span>)}</span>
+          </button>
+          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'physical', category: 'All' })} className={`group rounded-2xl border p-6 text-left transition-all hover:-translate-y-0.5 hover:shadow-lg ${filters.serviceMode === 'physical' ? 'border-blue-700 bg-blue-50' : 'border-zinc-200 bg-white hover:border-blue-300'}`}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><MapPinned className="h-5 w-5" /></span>
+            <span className="mt-5 block text-lg font-semibold text-zinc-950">In-Person &amp; Local</span>
+            <span className="mt-2 block max-w-md text-sm leading-6 text-zinc-600">Find tradespeople, home services, coaches and local professionals who can come to you.</span>
+            <span className="mt-5 block text-xs font-semibold text-blue-700">Explore local services →</span>
+            <span className="mt-5 flex flex-wrap gap-2">{LOCAL_CATEGORIES.map((category) => <span key={category} onClick={(event) => { event.stopPropagation(); setCategory(category); }} className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] text-zinc-600">{category}</span>)}</span>
+          </button>
         </div>
       </section>
 
-      {/* Search & Filter Workspace */}
-      <section id="directory-catalog" className="max-w-[1200px] mx-auto px-6 space-y-6">
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-            <div className="lg:col-span-5 relative">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <label htmlFor="directory-search" className="sr-only">
-                Search skills, professionals, or cities
-              </label>
-              <input
-                id="directory-search"
-                type="search"
-                value={filters.query}
-                onChange={(e) =>
-                  onFiltersChange({ ...filters, query: e.target.value })
-                }
-                placeholder="Search skills (e.g. React, EV Chargers, Austin)..."
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-zinc-50 border border-zinc-200 rounded-lg text-zinc-950 focus:bg-white focus:border-blue-700 focus:outline-none"
-              />
-            </div>
-
-            <div className="lg:col-span-4 flex items-center gap-1 p-1 bg-zinc-100 rounded-lg">
-              {(
-                [
-                  { id: 'all', label: 'All Services' },
-                  { id: 'online', label: 'Online' },
-                  { id: 'physical', label: 'In-Person' },
-                ] as const
-              ).map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() =>
-                    onFiltersChange({ ...filters, serviceMode: mode.id })
-                  }
-                  className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    filters.serviceMode === mode.id
-                      ? 'bg-white text-zinc-950 shadow-sm'
-                      : 'text-zinc-600 hover:text-zinc-950'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="lg:col-span-3">
-              <label htmlFor="directory-category" className="sr-only">
-                Filter by category
-              </label>
-              <select
-                id="directory-category"
-                value={filters.category}
-                onChange={(e) =>
-                  onFiltersChange({
-                    ...filters,
-                    category: e.target.value as 'All' | ServiceCategory,
-                  })
-                }
-                className="w-full px-3.5 py-2.5 text-sm bg-zinc-50 border border-zinc-200 rounded-lg text-zinc-950 focus:bg-white focus:border-blue-700 focus:outline-none"
-              >
-                <option value="All">All Categories</option>
-                {SERVICE_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <section id="directory-catalog" aria-labelledby="directory-heading" className="mx-auto max-w-[1200px] scroll-mt-24 px-5 sm:px-8">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Guildwork directory</p>
+            <h2 id="directory-heading" className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950">Browse available professionals</h2>
           </div>
-
-          <div className="pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-600">
-              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-800">
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span className="tabular-nums">
-                  {filteredProviders.length}{' '}
-                  {filteredProviders.length === 1 ? 'specialist' : 'specialists'} found
-                </span>
-              </span>
-
-              <div className="flex items-center gap-2">
-                <label htmlFor="directory-max-rate" className="text-zinc-500">
-                  Max rate:
-                </label>
-                <select
-                  id="directory-max-rate"
-                  value={filters.maxRate}
-                  onChange={(e) =>
-                    onFiltersChange({
-                      ...filters,
-                      maxRate: Number(e.target.value),
-                    })
-                  }
-                  className="px-2.5 py-1 text-xs bg-zinc-50 border border-zinc-200 rounded-md text-zinc-900 font-mono tabular-nums"
-                >
-                  <option value={500}>Any rate</option>
-                  <option value={100}>Up to $100/hr</option>
-                  <option value={140}>Up to $140/hr</option>
-                  <option value={175}>Up to $175/hr</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <label htmlFor="directory-sort" className="text-zinc-500">
-                  Sort:
-                </label>
-                <select
-                  id="directory-sort"
-                  value={filters.sortBy}
-                  onChange={(e) =>
-                    onFiltersChange({
-                      ...filters,
-                      sortBy: e.target.value as DirectoryFilters['sortBy'],
-                    })
-                  }
-                  className="px-2.5 py-1 text-xs bg-zinc-50 border border-zinc-200 rounded-md text-zinc-900"
-                >
-                  <option value="recommended">Recommended</option>
-                  <option value="rating">Top Rated</option>
-                  <option value="rate_asc">Lowest Rate</option>
-                  <option value="rate_desc">Highest Rate</option>
-                </select>
-              </div>
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-xs font-medium text-blue-700 hover:text-blue-900 underline underline-offset-4 cursor-pointer"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
+          <p className="text-xs text-zinc-500">{filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
         </div>
 
-        {/* Provider Grid */}
-        {filteredProviders.length === 0 ? (
-          <div className="bg-white border border-zinc-200 rounded-xl p-12 text-center">
-            <h3 className="text-base font-semibold text-zinc-950">
-              No specialists match your current filters
-            </h3>
-            <p className="text-sm text-zinc-600 mt-1 mb-5">
-              Try broadening your search keywords, switching service mode, or increasing the hourly rate cap.
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
-            >
-              Reset All Filters
-            </button>
+        <div className="mb-6 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setCategory('All')} className={`rounded-full px-3 py-2 text-xs font-semibold ${filters.category === 'All' ? 'bg-zinc-950 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'}`}>All categories</button>
+            {SERVICE_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} className={`rounded-full px-3 py-2 text-xs font-semibold ${filters.category === category ? 'bg-zinc-950 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'}`}>{category}</button>)}
+          </div>
+          <div className="mt-4 grid gap-3 border-t border-zinc-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-medium text-zinc-600">Delivery
+              <select value={filters.serviceMode} onChange={(event) => onFiltersChange({ ...filters, serviceMode: event.target.value as DirectoryFilters['serviceMode'] })} className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-900">
+                <option value="all">Online and local</option><option value="online">Online / Remote</option><option value="physical">In-person / Local</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-zinc-600">Maximum hourly rate
+              <select value={filters.maxRate} onChange={(event) => onFiltersChange({ ...filters, maxRate: Number(event.target.value) })} className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-900">
+                <option value={500}>Any price</option><option value={50}>Up to $50/hr</option><option value={100}>Up to $100/hr</option><option value={140}>Up to $140/hr</option><option value={175}>Up to $175/hr</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-zinc-600">Minimum rating
+              <select value={filters.minRating ?? 0} onChange={(event) => onFiltersChange({ ...filters, minRating: Number(event.target.value) })} className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-900">
+                <option value={0}>Any rating</option><option value={4}>4.0+ stars</option><option value={4.5}>4.5+ stars</option><option value={4.8}>4.8+ stars</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-zinc-600">Sort by
+              <select value={filters.sortBy} onChange={(event) => onFiltersChange({ ...filters, sortBy: event.target.value as DirectoryFilters['sortBy'] })} className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-900">
+                <option value="recommended">Recommended</option><option value="rating">Top rated</option><option value="rate_asc">Lowest price</option><option value="rate_desc">Highest price</option>
+              </select>
+            </label>
+          </div>
+          {hasActiveFilters && <div className="mt-3 flex justify-end"><button type="button" onClick={resetFilters} className="text-xs font-semibold text-blue-700 hover:text-blue-900">Clear all filters</button></div>}
+        </div>
+
+        {filteredProviders.length ? (
+          <div data-testid="provider-grid" className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredProviders.map((provider) => <ServiceCard key={provider.id} provider={provider} onSelect={onSelectProvider} />)}
           </div>
         ) : (
-          <div
-            data-testid="provider-grid"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-          >
-            {filteredProviders.map((provider) => (
-              <article
-                key={provider.id}
-                className="bg-white border border-zinc-200 rounded-xl p-6 flex flex-col justify-between transition-transform duration-150 hover:-translate-y-0.5 hover:border-zinc-300"
-              >
-                <div>
-                  <div className="flex items-start gap-4">
-                    <ProviderAvatar provider={provider} />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-semibold text-zinc-950 truncate">
-                        {provider.fullName}
-                      </h3>
-                      <p className="text-xs text-zinc-500 mt-0.5 truncate">
-                        {provider.category}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="mt-4 text-sm font-medium text-zinc-900 leading-snug">
-                    {provider.headline}
-                  </p>
-
-                  {/* Zero-pill clean unboxed metadata */}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
-                    <span>{formatServiceModeLabel(provider.serviceMode)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{provider.location}</span>
-                    {provider.whopPlanTier !== 'starter' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-blue-700 font-medium capitalize">
-                          Whop {provider.whopPlanTier}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <p className="mt-3 text-xs text-zinc-600 leading-relaxed line-clamp-2">
-                    {provider.skills.slice(0, 4).join(' · ')}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-between gap-4">
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-base font-semibold font-mono tabular-nums text-zinc-950">
-                      ${provider.hourlyRate}/hr
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-600 tabular-nums">
-                      <Star className="w-3.5 h-3.5 text-zinc-900 fill-zinc-900" />
-                      <span>{provider.rating.toFixed(1)}</span>
-                      <span className="text-zinc-400">({provider.completedBookings})</span>
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectProvider(provider)}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium text-white bg-zinc-950 rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <span>Book</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </article>
-            ))}
+          <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-14 text-center">
+            <h3 className="text-lg font-semibold text-zinc-950">No matching services yet</h3>
+            <p className="mt-2 text-sm text-zinc-600">Try a broader search, a different location, or a higher price limit.</p>
+            <button type="button" onClick={resetFilters} className="mt-5 rounded-lg bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white">Reset filters</button>
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="trust-heading" className="mx-auto mt-16 max-w-[1200px] px-5 sm:px-8">
+        <div className="rounded-3xl bg-zinc-950 px-6 py-10 text-white sm:px-10">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Trust comes first</p>
+            <h2 id="trust-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How Guildwork helps protect your booking</h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-300">Payments and seller transfers are processed through Whop. Check the payment options shown at checkout for your country and account.</p>
+          </div>
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            <div><LockKeyhole className="h-6 w-6 text-blue-300" /><h3 className="mt-3 text-sm font-semibold">Payment verification</h3><p className="mt-2 text-xs leading-5 text-zinc-400">Getrich1 verifies the Whop payment before treating a booking as paid. Review the agreed deliverables before approving the next payment step.</p></div>
+            <div><BadgeCheck className="h-6 w-6 text-blue-300" /><h3 className="mt-3 text-sm font-semibold">Seller checks</h3><p className="mt-2 text-xs leading-5 text-zinc-400">Seller payout onboarding includes Whop identity and account verification. Verification badges are reserved for accounts with confirmed status.</p></div>
+            <div><CreditCard className="h-6 w-6 text-blue-300" /><h3 className="mt-3 text-sm font-semibold">Secure checkout</h3><p className="mt-2 text-xs leading-5 text-zinc-400">Checkout is handled by Whop. Cards and any supported local payment methods are presented by Whop when available; availability can vary by region.</p></div>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5 text-xs text-zinc-400"><ShieldCheck className="h-4 w-4 text-blue-300" />Always confirm the payment method and terms displayed on the secure checkout page.</div>
+        </div>
+      </section>
+
+      <section className="mx-auto mt-12 max-w-[1200px] px-5 sm:px-8">
+        <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-zinc-200 bg-white p-6 sm:flex-row sm:items-center sm:p-8">
+          <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-blue-700"><Sparkles className="h-3.5 w-3.5" />For independent professionals</div><h2 className="mt-2 text-xl font-semibold text-zinc-950">Turn your skills into booked work.</h2><p className="mt-1 text-sm text-zinc-600">Create a profile and reach customers looking for your service.</p></div>
+          <button type="button" onClick={onBecomePro} className="shrink-0 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800">Become a Provider</button>
+        </div>
       </section>
     </div>
   );
