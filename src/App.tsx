@@ -416,11 +416,21 @@ function MarketplaceApp() {
           subtotalCents: booking.subtotalCents,
           platformFeeCents: booking.platformFeeCents,
           totalCents: booking.totalCents,
-          whopCheckoutId: booking.whopCheckoutId,
-          paymentStatus: booking.paymentStatus,
-          status: booking.status,
+          whopCheckoutId: 'pending_payment',
+          paymentStatus: 'pending',
+          status: 'pending',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
+          id: `${booking.id}_new_request`,
+          recipientId: booking.providerOwnerId,
+          bookingId: booking.id,
+          type: 'booking_request',
+          title: 'New service request',
+          message: `${booking.clientName} requested: ${booking.taskSummary.slice(0, 120)}`,
+          read: false,
+          createdAt: serverTimestamp(),
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
@@ -521,6 +531,18 @@ function MarketplaceApp() {
           status: nextStatus,
           updatedAt: serverTimestamp(),
         });
+        if (target.providerOwnerId === firebaseUser.uid && nextStatus === 'confirmed') {
+          await setDoc(doc(db, 'notifications', `${bookingId}_accepted_${Date.now()}`), {
+            id: `${bookingId}_accepted_${Date.now()}`,
+            recipientId: target.clientId,
+            bookingId,
+            type: 'booking_accepted',
+            title: 'Your booking was accepted',
+            message: `${target.providerName} accepted your service request.`,
+            read: false,
+            createdAt: serverTimestamp(),
+          });
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`);
       }
