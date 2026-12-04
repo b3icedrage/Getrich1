@@ -124,25 +124,10 @@ async function startServer() {
     }
   });
 
-  app.post('/api/whop/checkout/:checkoutId/confirm', (req, res) => {
-    const checkoutId = req.params.checkoutId?.trim();
-    if (!checkoutId) {
-      res.status(400).json({ error: 'Missing checkoutId' });
-      return;
-    }
-
-    const existing = checkoutSessions.get(checkoutId);
-    if (!existing) {
-      res.status(404).json({ error: 'Checkout session not found' });
-      return;
-    }
-
-    const updated: WhopCheckoutSession = {
-      ...existing,
-      status: 'paid',
-    };
-    checkoutSessions.set(checkoutId, updated);
-    res.json(updated);
+  app.post('/api/whop/checkout/:checkoutId/confirm', (_req, res) => {
+    res.status(410).json({
+      error: 'Manual checkout confirmation is disabled. A Whop payment ID is required and must be verified server-side.',
+    });
   });
 
   app.post('/api/whop/subscriptions/checkout', async (req, res) => {
