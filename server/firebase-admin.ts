@@ -26,8 +26,7 @@ function getAdminApp() {
 
 export function adminDb() {
   const app = getAdminApp();
-  const databaseId = process.env.FIREBASE_DATABASE_ID || 'ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72';
-  return getFirestore(app, databaseId);
+  return getFirestore(app);
 }
 
 export function adminDefaultDb() {
