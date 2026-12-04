@@ -17,6 +17,7 @@ import {
   setDoc,
   signInWithPopup,
   createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   updateProfile,
   signOut,
   updateDoc,
@@ -331,6 +332,12 @@ function MarketplaceApp() {
     pendingSignupRole.current = role;
     pendingSignupName.current = '';
     await signInWithPopup(auth, googleProvider);
+  };
+
+  const handleEmailSignIn = async (details: { email: string; password: string }) => {
+    pendingSignupRole.current = 'buyer';
+    pendingSignupName.current = '';
+    await signInWithEmailAndPassword(auth, details.email, details.password);
   };
 
   const handleEmailSignUp = async (details: { fullName: string; email: string; password: string; role: 'buyer' | 'seller' }) => {
@@ -827,6 +834,7 @@ function MarketplaceApp() {
         onClose={() => setSignInModalOpen(false)}
         onGoogleSignIn={handleGoogleSignIn}
         onEmailSignUp={handleEmailSignUp}
+        onEmailSignIn={handleEmailSignIn}
         onDemoSignIn={handleDemoSignIn}
       />
 
