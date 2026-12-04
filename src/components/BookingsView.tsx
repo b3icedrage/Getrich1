@@ -12,6 +12,7 @@ interface BookingsViewProps {
   onUpdateBookingStatus: (bookingId: string, nextStatus: BookingStatus) => Promise<void>;
   onSellerDelivered: (bookingId: string, expiresAt: Date) => Promise<void>;
   onApproveAndPay: (bookingId: string) => Promise<void>;
+  onRetryPayout: (bookingId: string) => Promise<void>;
   onExploreDirectory: () => void;
 }
 
@@ -23,6 +24,7 @@ export function BookingsView({
   onUpdateBookingStatus,
   onSellerDelivered,
   onApproveAndPay,
+  onRetryPayout,
   onExploreDirectory,
 }: BookingsViewProps) {
   const [filterTab, setFilterTab] = useState<BookingFilterTab>('all');
@@ -176,7 +178,7 @@ export function BookingsView({
                         </span>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
-                        {booking.status === 'confirmed' && (
+                        {(booking.status === 'confirmed' || booking.status === 'delivered' || booking.status === 'completed' || booking.paymentStatus === 'paid') && (
                           <div className="min-w-[220px]">
                             <BookingDeliverables booking={booking} isSeller={isProvider} onSellerDelivered={onSellerDelivered} />
                           </div>
@@ -199,6 +201,20 @@ export function BookingsView({
                               </button>
                             )}
                           </div>
+                        )}
+                        {isProvider && booking.paymentStatus === 'paid' && booking.payoutStatus !== 'paid' && (
+                          <button
+                            type="button"
+                            disabled={busyId === booking.id}
+                            onClick={async () => {
+                              setBusyId(booking.id);
+                              try { await onRetryPayout(booking.id); }
+                              finally { setBusyId(null); }
+                            }}
+                            className="mt-2 rounded-md border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                          >
+                            {busyId === booking.id ? 'Checking...' : 'Retry seller payout'}
+                          </button>
                         )}
                         {!isTerminal ? (
                           <div className="flex flex-col items-end gap-2">
