@@ -47,7 +47,7 @@ export function BookingsView({
             My Bookings
           </h1>
           <p className="text-sm text-zinc-600 mt-1">
-            Track scheduled online and on-site tasks, Whop checkout receipts, and completion status.
+            Track requests, seller confirmations, delivered work and payment status.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export function BookingsView({
                   <th className="py-3.5 px-5">Specialist &amp; Scope</th>
                   <th className="py-3.5 px-4">Schedule</th>
                   <th className="py-3.5 px-4">Delivery</th>
-                  <th className="py-3.5 px-4">Whop Receipt</th>
+                  <th className="py-3.5 px-4">Payment</th>
                   <th className="py-3.5 px-4 text-right">Total</th>
                   <th className="py-3.5 px-4">Status</th>
                   <th className="py-3.5 px-5 text-right">Actions</th>
@@ -144,7 +144,7 @@ export function BookingsView({
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
                         <div className="font-mono text-xs text-zinc-800">
-                          {booking.whopCheckoutId}
+                          {booking.paymentStatus === 'paid' ? 'Paid' : 'Pay after approval'}
                         </div>
                         <div className="text-xs text-zinc-500 capitalize mt-0.5">
                           Payment: {booking.paymentStatus}
@@ -170,23 +170,31 @@ export function BookingsView({
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
                         {!isTerminal ? (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busyId === booking.id}
-                              onClick={() => handleStatus(booking.id, 'completed')}
-                              className="px-2.5 py-1.5 text-xs font-medium text-zinc-900 bg-zinc-100 border border-zinc-200 rounded-md hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
-                            >
-                              Complete
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === booking.id}
-                              onClick={() => handleStatus(booking.id, 'cancelled')}
-                              className="px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-md disabled:opacity-50 cursor-pointer"
-                            >
-                              Cancel
-                            </button>
+                          <div className="flex flex-col items-end gap-2">
+                            {isProvider && booking.status === 'pending' ? (
+                              <button
+                                type="button"
+                                disabled={busyId === booking.id}
+                                onClick={() => handleStatus(booking.id, 'confirmed')}
+                                className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+                              >
+                                {busyId === booking.id ? 'Saving...' : 'Accept request'}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-zinc-500">
+                                {booking.status === 'pending' ? 'Awaiting seller response' : 'Awaiting work delivery'}
+                              </span>
+                            )}
+                            {(isProvider && booking.status === 'pending' || !isProvider) && (
+                              <button
+                                type="button"
+                                disabled={busyId === booking.id}
+                                onClick={() => handleStatus(booking.id, 'cancelled')}
+                                className="px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-md disabled:opacity-50 cursor-pointer"
+                              >
+                                {isProvider ? 'Decline' : 'Cancel request'}
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-zinc-400">Closed</span>
