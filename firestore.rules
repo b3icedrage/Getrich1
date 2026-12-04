@@ -62,7 +62,8 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'id', 'ownerId', 'fullName', 'headline', 'bio', 'category',
         'serviceMode', 'location', 'hourlyRate', 'skills', 'availability',
-        'avatarUrl', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt'
+        'avatarUrl', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
+        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady'
       ])
       && isValidId(data.id)
       && isValidId(data.ownerId)
@@ -88,7 +89,10 @@ service cloud.firestore {
       && data.rating is number && data.rating >= 0 && data.rating <= 5
       && data.isActive is bool
       && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
+      && data.updatedAt is timestamp
+      && (!data.keys().hasAny(['whopConnectedAccountId']) || (data.whopConnectedAccountId is string && data.whopConnectedAccountId.size() <= 128))
+      && (!data.keys().hasAny(['whopKycStatus']) || (data.whopKycStatus is string && data.whopKycStatus.size() <= 40))
+      && (!data.keys().hasAny(['whopPayoutReady']) || data.whopPayoutReady is bool);
     }
 
     function isValidBooking(data) {
@@ -103,7 +107,7 @@ service cloud.firestore {
         'serviceMode', 'scheduledDate', 'timeSlot', 'durationHours', 'taskSummary',
         'locationDetail', 'subtotalCents', 'platformFeeCents', 'totalCents',
         'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt',
-        'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId'
+        'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId', 'whopCheckoutUrl', 'payoutTransferId'
       ])
       && isValidId(data.id)
       && isValidId(data.clientId)
@@ -127,7 +131,9 @@ service cloud.firestore {
       && data.updatedAt is timestamp
       && (!data.keys().hasAny(['deliverablesExpireAt']) || data.deliverablesExpireAt is timestamp)
       && (!data.keys().hasAny(['payoutStatus']) || data.payoutStatus in ['not_ready', 'pending', 'processing', 'paid', 'failed'])
-      && (!data.keys().hasAny(['whopPaymentId']) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128));
+      && (!data.keys().hasAny(['whopPaymentId']) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128))
+      && (!data.keys().hasAny(['whopCheckoutUrl']) || (data.whopCheckoutUrl is string && data.whopCheckoutUrl.size() <= 1000))
+      && (!data.keys().hasAny(['payoutTransferId']) || (data.payoutTransferId is string && data.payoutTransferId.size() <= 128));
     }
 
     function isValidSubscription(data) {
