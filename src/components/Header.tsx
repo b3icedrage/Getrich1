@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
-export type ActiveTab = 'directory' | 'bookings' | 'profile' | 'subscriptions';
+export type ActiveTab = 'directory' | 'bookings' | 'notifications' | 'profile' | 'subscriptions';
 
 interface HeaderProps {
   activeTab: ActiveTab;
   onNavigate: (tab: ActiveTab) => void;
   isSignedIn: boolean;
   hasProfile: boolean;
+  unreadNotifications?: number;
   userName?: string | null;
   onOpenSignIn: () => void;
   onSignOut: () => void;
@@ -18,6 +19,7 @@ export function Header({
   onNavigate,
   isSignedIn,
   hasProfile,
+  unreadNotifications = 0,
   userName,
   onOpenSignIn,
   onSignOut,
@@ -27,6 +29,7 @@ export function Header({
   const navItems: Array<{ id: ActiveTab; label: string }> = [
     { id: 'directory', label: 'Directory' },
     { id: 'bookings', label: 'My Bookings' },
+    { id: 'notifications', label: unreadNotifications > 0 ? `Notifications (${unreadNotifications > 99 ? '99+' : unreadNotifications})` : 'Notifications' },
     { id: 'profile', label: hasProfile ? 'My Profile' : 'Become a Pro' },
     { id: 'subscriptions', label: 'Subscriptions' },
   ];
