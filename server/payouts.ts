@@ -34,6 +34,12 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     const destinationId = String(providerSnap.data()?.whopConnectedAccountId ?? '');
     if (!/^biz_[A-Za-z0-9]+$/.test(destinationId)) {
       await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
+      await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
+        id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
+        type: 'payout_action_required', title: 'Finish payout setup',
+        message: 'Connect and verify your Whop seller account before Getrich1 can transfer this completed job payment.',
+        read: false, createdAt: new Date(),
+      });
       return { status: 'not_ready', reason: 'Seller has not connected a Whop payout account.' };
     }
 
@@ -48,6 +54,12 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     const kycStatus = String(ledger.payout_account_details?.latest_verification?.status ?? '').toLowerCase();
     if (!['approved', 'verified'].includes(kycStatus)) {
       await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
+      await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
+        id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
+        type: 'payout_action_required', title: 'Finish payout verification',
+        message: 'Complete Whop identity verification and add a payout method to receive your earnings.',
+        read: false, createdAt: new Date(),
+      });
       return { status: 'not_ready', reason: 'Seller must complete Whop identity verification and add a payout method.' };
     }
 
@@ -78,6 +90,12 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       payoutTransferId: transferBody.id,
       status: 'completed',
       updatedAt: new Date(),
+    });
+    await db.collection('notifications').doc(bookingId + '_payment_received').set({
+      id: bookingId + '_payment_received', recipientId: String(booking!.clientId), bookingId,
+      type: 'payment_received', title: 'Payment confirmed',
+      message: 'Whop verified your payment and the seller has been credited.',
+      read: false, createdAt: new Date(),
     });
     const notificationId = `${bookingId}_payout_sent`;
     await db.collection('notifications').doc(notificationId).set({
