@@ -344,6 +344,19 @@ function MarketplaceApp() {
     return Array.from(mergedMap.values());
   }, [firestoreProviders, previewProviders]);
 
+  // Open a provider modal when a visitor follows a server-rendered public service page.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const providerId = url.searchParams.get('provider');
+    if (!providerId) return;
+    const provider = allProviders.find((item) => item.id === providerId);
+    if (!provider) return;
+    setSelectedProvider(provider);
+    url.searchParams.delete('provider');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [allProviders]);
+
   const filteredProviders = useMemo(
     () => filterAndSortProviders(allProviders, filters),
     [allProviders, filters]
