@@ -430,6 +430,7 @@ function MarketplaceApp() {
           });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             displayName: profileData.fullName,
+            role: 'seller',
             onboardingCompleted: true,
             updatedAt: serverTimestamp(),
           });
