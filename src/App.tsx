@@ -1,0 +1,638 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  auth,
+  collection,
+  db,
+  doc,
+  getDoc,
+  googleProvider,
+  handleFirestoreError,
+  onAuthStateChanged,
+  onSnapshot,
+  OperationType,
+  or,
+  query,
+  serverTimestamp,
+  setDoc,
+  signInWithPopup,
+  signOut,
+  updateDoc,
+  where,
+  type User,
+} from './firebase';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Header, type ActiveTab } from './components/Header';
+import { SignInModal } from './components/SignInModal';
+import { DirectoryView } from './components/DirectoryView';
+import { ProfileOnboardingView } from './components/ProfileOnboardingView';
+import { ProviderDetailModal } from './components/ProviderDetailModal';
+import { BookingsView } from './components/BookingsView';
+import { SubscriptionsView } from './components/SubscriptionsView';
+import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
+import {
+  filterAndSortProviders,
+  SUBSCRIPTION_PLANS,
+  type BookingStatus,
+  type DirectoryFilters,
+  type ProviderProfile,
+  type ServiceBooking,
+  type ServiceCategory,
+  type ServiceMode,
+  type SubscriptionStatus,
+  type WhopPlanId,
+  type WhopSubscription,
+} from './utils/marketplace';
+
+interface PreviewUser {
+  uid: string;
+  displayName: string;
+  email: string;
+  isPreview: true;
+}
+
+const DEFAULT_SUBSCRIPTION: WhopSubscription = {
+  userId: 'guest',
+  planId: 'starter',
+  whopMembershipId: 'mem_whop_starter',
+  status: 'active',
+  monthlyPriceCents: 0,
+  currentPeriodEnd: '2027-01-03',
+};
+
+function MarketplaceApp() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('directory');
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [previewUser, setPreviewUser] = useState<PreviewUser | null>(null);
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
+
+  const [firestoreProviders, setFirestoreProviders] = useState<ProviderProfile[]>([]);
+  const [previewProviders, setPreviewProviders] = useState<ProviderProfile[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<ProviderProfile | null>(null);
+
+  const [bookings, setBookings] = useState<ServiceBooking[]>(INITIAL_DEMO_BOOKINGS);
+  const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
+  const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
+  const [firstTimeOnboarding, setFirstTimeOnboarding] = useState(false);
+
+  const [filters, setFilters] = useState<DirectoryFilters>({
+    query: '',
+    serviceMode: 'all',
+    category: 'All',
+    maxRate: 500,
+    sortBy: 'recommended',
+  });
+
+  // Check server Whop health/config
+  useEffect(() => {
+    fetch('/api/whop/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { mode?: string } | null) => {
+        if (data?.mode === 'live') {
+          setWhopLiveConfigured(true);
+        }
+      })
+      .catch(() => {
+        // ignore startup check network issue
+      });
+  }, []);
+
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+
+      if (user) {
+        setPreviewUser(null);
+        // Ensure private /users/{uid} record exists and check onboardingCompleted
+        const userRef = doc(db, 'users', user.uid);
+        try {
+          const snap = await getDoc(userRef);
+          if (!snap.exists()) {
+            await setDoc(userRef, {
+              uid: user.uid,
+              email: user.email ?? '',
+              displayName: user.displayName ?? 'Member',
+              photoURL: user.photoURL ?? '',
+              onboardingCompleted: false,
+              role: 'member',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            setFirstTimeOnboarding(true);
+            setActiveTab('profile');
+          } else {
+            const data = snap.data() as { onboardingCompleted?: boolean };
+            if (!data.onboardingCompleted) {
+              setFirstTimeOnboarding(true);
+              setActiveTab('profile');
+            }
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Subscribe to public active Firestore providers
+  useEffect(() => {
+    const providersQuery = query(
+      collection(db, 'providers'),
+      where('isActive', '==', true)
+    );
+    const unsub = onSnapshot(
+      providersQuery,
+      (snapshot) => {
+        const loaded: ProviderProfile[] = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          loaded.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId ?? docSnap.id),
+            fullName: String(d.fullName ?? ''),
+            headline: String(d.headline ?? ''),
+            bio: String(d.bio ?? ''),
+            category: d.category as ServiceCategory,
+            serviceMode: d.serviceMode as ServiceMode,
+            location: String(d.location ?? ''),
+            hourlyRate: Number(d.hourlyRate ?? 0),
+            skills: Array.isArray(d.skills) ? d.skills.map(String) : [],
+            availability: String(d.availability ?? ''),
+            avatarUrl: typeof d.avatarUrl === 'string' ? d.avatarUrl : undefined,
+            whopPlanTier: (d.whopPlanTier as WhopPlanId) ?? 'starter',
+            completedBookings: Number(d.completedBookings ?? 0),
+            rating: Number(d.rating ?? 5.0),
+            isActive: Boolean(d.isActive),
+          });
+        });
+        setFirestoreProviders(loaded);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'providers');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Subscribe to signed-in user's bookings and subscription
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+
+    const bookingsQuery = query(
+      collection(db, 'bookings'),
+      or(
+        where('clientId', '==', firebaseUser.uid),
+        where('providerOwnerId', '==', firebaseUser.uid)
+      )
+    );
+    const unsubBookings = onSnapshot(
+      bookingsQuery,
+      (snapshot) => {
+        const list: ServiceBooking[] = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            clientId: String(d.clientId ?? ''),
+            clientName: String(d.clientName ?? ''),
+            providerId: String(d.providerId ?? ''),
+            providerOwnerId: String(d.providerOwnerId ?? ''),
+            providerName: String(d.providerName ?? ''),
+            serviceMode: d.serviceMode === 'physical' ? 'physical' : 'online',
+            scheduledDate: String(d.scheduledDate ?? ''),
+            timeSlot: String(d.timeSlot ?? ''),
+            durationHours: Number(d.durationHours ?? 1),
+            taskSummary: String(d.taskSummary ?? ''),
+            locationDetail: String(d.locationDetail ?? ''),
+            subtotalCents: Number(d.subtotalCents ?? 0),
+            platformFeeCents: Number(d.platformFeeCents ?? 0),
+            totalCents: Number(d.totalCents ?? 0),
+            whopCheckoutId: String(d.whopCheckoutId ?? ''),
+            paymentStatus: (d.paymentStatus as ServiceBooking['paymentStatus']) ?? 'paid',
+            status: (d.status as BookingStatus) ?? 'confirmed',
+            createdAtIso: new Date().toISOString(),
+          });
+        });
+        setBookings((prev) => {
+          const seedOrLocal = prev.filter((b) => b.providerId.startsWith('seed_'));
+          return [...list, ...seedOrLocal];
+        });
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'bookings');
+      }
+    );
+
+    const subRef = doc(db, 'subscriptions', firebaseUser.uid);
+    const unsubSubscription = onSnapshot(
+      subRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const d = docSnap.data();
+          setSubscription({
+            userId: firebaseUser.uid,
+            planId: (d.planId as WhopPlanId) ?? 'starter',
+            whopMembershipId: String(d.whopMembershipId ?? 'mem_whop_starter'),
+            whopCheckoutId: typeof d.whopCheckoutId === 'string' ? d.whopCheckoutId : undefined,
+            status: (d.status as SubscriptionStatus) ?? 'active',
+            monthlyPriceCents: Number(d.monthlyPriceCents ?? 0),
+            currentPeriodEnd: String(d.currentPeriodEnd ?? '2027-01-03'),
+          });
+        } else {
+          setSubscription({
+            ...DEFAULT_SUBSCRIPTION,
+            userId: firebaseUser.uid,
+          });
+        }
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, `subscriptions/${firebaseUser.uid}`);
+      }
+    );
+
+    return () => {
+      unsubBookings();
+      unsubSubscription();
+    };
+  }, [authReady, firebaseUser]);
+
+  const activeUserId = firebaseUser?.uid ?? previewUser?.uid ?? 'demo_user';
+  const activeUserName =
+    firebaseUser?.displayName ?? previewUser?.displayName ?? 'Preview Member';
+  const isSignedIn = Boolean(firebaseUser || previewUser);
+
+  const allProviders = useMemo(() => {
+    const mergedMap = new Map<string, ProviderProfile>();
+    for (const seed of SEED_PROVIDERS) {
+      mergedMap.set(seed.id, seed);
+    }
+    for (const preview of previewProviders) {
+      mergedMap.set(preview.id, preview);
+    }
+    for (const live of firestoreProviders) {
+      mergedMap.set(live.id, live);
+    }
+    return Array.from(mergedMap.values());
+  }, [firestoreProviders, previewProviders]);
+
+  const filteredProviders = useMemo(
+    () => filterAndSortProviders(allProviders, filters),
+    [allProviders, filters]
+  );
+
+  const currentUserProfile = useMemo(
+    () => allProviders.find((p) => p.ownerId === activeUserId) ?? null,
+    [allProviders, activeUserId]
+  );
+
+  const handleGoogleSignIn = async () => {
+    await signInWithPopup(auth, googleProvider);
+  };
+
+  const handleDemoSignIn = (fullName: string) => {
+    const uid = `preview_${fullName.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 24)}`;
+    setPreviewUser({
+      uid,
+      displayName: fullName,
+      email: `${uid}@preview.local`,
+      isPreview: true,
+    });
+    setSubscription((prev) => ({ ...prev, userId: uid }));
+    setFirstTimeOnboarding(true);
+    setActiveTab('profile');
+  };
+
+  const handleSignOut = async () => {
+    if (firebaseUser) {
+      await signOut(auth);
+    }
+    setPreviewUser(null);
+    setFirstTimeOnboarding(false);
+    setSubscription(DEFAULT_SUBSCRIPTION);
+    setActiveTab('directory');
+  };
+
+  const handleNavigate = (tab: ActiveTab) => {
+    if (tab === 'profile' && !isSignedIn) {
+      setSignInModalOpen(true);
+      return;
+    }
+    setActiveTab(tab);
+  };
+
+  const handleSaveProfile = async (profileData: {
+    fullName: string;
+    headline: string;
+    bio: string;
+    category: ServiceCategory;
+    serviceMode: ServiceMode;
+    location: string;
+    hourlyRate: number;
+    skills: string[];
+    availability: string;
+  }) => {
+    if (firebaseUser) {
+      const providerRef = doc(db, 'providers', firebaseUser.uid);
+      const existingSnap = await getDoc(providerRef);
+      if (!existingSnap.exists()) {
+        try {
+          await setDoc(providerRef, {
+            id: firebaseUser.uid,
+            ownerId: firebaseUser.uid,
+            ...profileData,
+            avatarUrl: firebaseUser.photoURL ?? '',
+            whopPlanTier: subscription.planId,
+            completedBookings: 0,
+            rating: 5.0,
+            isActive: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            displayName: profileData.fullName,
+            onboardingCompleted: true,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `providers/${firebaseUser.uid}`);
+        }
+      } else {
+        try {
+          await updateDoc(providerRef, {
+            ...profileData,
+            whopPlanTier: subscription.planId,
+            isActive: true,
+            updatedAt: serverTimestamp(),
+          });
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            displayName: profileData.fullName,
+            onboardingCompleted: true,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `providers/${firebaseUser.uid}`);
+        }
+      }
+      setFirstTimeOnboarding(false);
+      return;
+    }
+
+    // Preview user profile creation
+    const newProfile: ProviderProfile = {
+      id: activeUserId,
+      ownerId: activeUserId,
+      ...profileData,
+      whopPlanTier: subscription.planId,
+      completedBookings: currentUserProfile?.completedBookings ?? 0,
+      rating: currentUserProfile?.rating ?? 5.0,
+      isActive: true,
+    };
+    setPreviewProviders((prev) => {
+      const others = prev.filter((p) => p.id !== newProfile.id);
+      return [newProfile, ...others];
+    });
+    setFirstTimeOnboarding(false);
+  };
+
+  const handleConfirmBooking = async (booking: ServiceBooking) => {
+    if (firebaseUser && !booking.providerId.startsWith('seed_')) {
+      try {
+        await setDoc(doc(db, 'bookings', booking.id), {
+          id: booking.id,
+          clientId: firebaseUser.uid,
+          clientName: booking.clientName,
+          providerId: booking.providerId,
+          providerOwnerId: booking.providerOwnerId,
+          providerName: booking.providerName,
+          serviceMode: booking.serviceMode,
+          scheduledDate: booking.scheduledDate,
+          timeSlot: booking.timeSlot,
+          durationHours: booking.durationHours,
+          taskSummary: booking.taskSummary,
+          locationDetail: booking.locationDetail,
+          subtotalCents: booking.subtotalCents,
+          platformFeeCents: booking.platformFeeCents,
+          totalCents: booking.totalCents,
+          whopCheckoutId: booking.whopCheckoutId,
+          paymentStatus: booking.paymentStatus,
+          status: booking.status,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
+      }
+    } else {
+      setBookings((prev) => [booking, ...prev]);
+    }
+    setActiveTab('bookings');
+  };
+
+  const handleUpdateBookingStatus = async (
+    bookingId: string,
+    nextStatus: BookingStatus
+  ) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (firebaseUser && target && !target.providerId.startsWith('seed_')) {
+      try {
+        await updateDoc(doc(db, 'bookings', bookingId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`);
+      }
+    } else {
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: nextStatus } : b))
+      );
+    }
+  };
+
+  const handleActivatePlan = async (params: {
+    planId: WhopPlanId;
+    whopMembershipId: string;
+    whopCheckoutId: string;
+  }) => {
+    const plan = SUBSCRIPTION_PLANS[params.planId];
+    const nextSub: WhopSubscription = {
+      userId: activeUserId,
+      planId: params.planId,
+      whopMembershipId: params.whopMembershipId,
+      whopCheckoutId: params.whopCheckoutId,
+      status: 'active',
+      monthlyPriceCents: plan.monthlyPriceCents,
+      currentPeriodEnd: '2027-01-03',
+    };
+
+    if (firebaseUser) {
+      const subRef = doc(db, 'subscriptions', firebaseUser.uid);
+      const snap = await getDoc(subRef);
+      try {
+        if (!snap.exists()) {
+          await setDoc(subRef, {
+            ...nextSub,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(subRef, {
+            planId: nextSub.planId,
+            whopMembershipId: nextSub.whopMembershipId,
+            whopCheckoutId: nextSub.whopCheckoutId ?? '',
+            status: nextSub.status,
+            monthlyPriceCents: nextSub.monthlyPriceCents,
+            currentPeriodEnd: nextSub.currentPeriodEnd,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        // Sync provider tier if profile exists
+        const provRef = doc(db, 'providers', firebaseUser.uid);
+        const provSnap = await getDoc(provRef);
+        if (provSnap.exists()) {
+          await updateDoc(provRef, {
+            whopPlanTier: params.planId,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `subscriptions/${firebaseUser.uid}`);
+      }
+    } else {
+      setSubscription(nextSub);
+      setPreviewProviders((prev) =>
+        prev.map((p) =>
+          p.ownerId === activeUserId ? { ...p, whopPlanTier: params.planId } : p
+        )
+      );
+    }
+  };
+
+  const handleUpdateMembershipStatus = async (nextStatus: SubscriptionStatus) => {
+    if (firebaseUser) {
+      try {
+        await updateDoc(doc(db, 'subscriptions', firebaseUser.uid), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `subscriptions/${firebaseUser.uid}`);
+      }
+    } else {
+      setSubscription((prev) => ({ ...prev, status: nextStatus }));
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-zinc-50 text-zinc-950">
+      <Header
+        activeTab={activeTab}
+        onNavigate={handleNavigate}
+        isSignedIn={isSignedIn}
+        hasProfile={Boolean(currentUserProfile)}
+        userName={isSignedIn ? activeUserName : null}
+        onOpenSignIn={() => setSignInModalOpen(true)}
+        onSignOut={handleSignOut}
+      />
+
+      <main className="flex-1">
+        {activeTab === 'directory' && (
+          <DirectoryView
+            providers={allProviders}
+            filteredProviders={filteredProviders}
+            filters={filters}
+            onFiltersChange={setFilters}
+            onSelectProvider={(p) => setSelectedProvider(p)}
+            onBecomePro={() => handleNavigate('profile')}
+          />
+        )}
+
+        {activeTab === 'profile' && (
+          <ProfileOnboardingView
+            existingProfile={currentUserProfile}
+            defaultFullName={activeUserName === 'Preview Member' ? '' : activeUserName}
+            activePlanId={subscription.planId}
+            isFirstTimePrompt={firstTimeOnboarding && !currentUserProfile}
+            onSaveProfile={handleSaveProfile}
+            onSkipToDirectory={() => setActiveTab('directory')}
+          />
+        )}
+
+        {activeTab === 'bookings' && (
+          <BookingsView
+            bookings={bookings}
+            currentUserId={activeUserId}
+            onUpdateBookingStatus={handleUpdateBookingStatus}
+            onExploreDirectory={() => setActiveTab('directory')}
+          />
+        )}
+
+        {activeTab === 'subscriptions' && (
+          <SubscriptionsView
+            subscription={subscription}
+            whopLiveConfigured={whopLiveConfigured}
+            onActivatePlan={handleActivatePlan}
+            onUpdateMembershipStatus={handleUpdateMembershipStatus}
+          />
+        )}
+      </main>
+
+      <footer className="border-t border-zinc-200 bg-white">
+        <div className="max-w-[1200px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+          <span>Guildwork · Online &amp; Physical Service Marketplace</span>
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => setActiveTab('directory')}
+              className="hover:text-zinc-900 cursor-pointer"
+            >
+              Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate('profile')}
+              className="hover:text-zinc-900 cursor-pointer"
+            >
+              Become a Pro
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('subscriptions')}
+              className="hover:text-zinc-900 cursor-pointer"
+            >
+              Whop Billing
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <SignInModal
+        isOpen={signInModalOpen}
+        onClose={() => setSignInModalOpen(false)}
+        onGoogleSignIn={handleGoogleSignIn}
+        onDemoSignIn={handleDemoSignIn}
+      />
+
+      <ProviderDetailModal
+        key={selectedProvider?.id ?? 'none'}
+        provider={selectedProvider}
+        clientPlanId={subscription.planId}
+        clientId={activeUserId}
+        clientName={activeUserName}
+        onClose={() => setSelectedProvider(null)}
+        onConfirmBooking={handleConfirmBooking}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <MarketplaceApp />
+    </ErrorBoundary>
+  );
+}
