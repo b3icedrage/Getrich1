@@ -42,6 +42,7 @@ export interface ServiceBooking {
   id: string;
   clientId: string;
   clientName: string;
+  clientEmail?: string;
   providerId: string;
   providerOwnerId: string;
   providerName: string;
