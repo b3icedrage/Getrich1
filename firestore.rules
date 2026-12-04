@@ -1,4 +1,5 @@
 rules_version = '2';
+// Buyer and seller registration roles are supported.
 
 service cloud.firestore {
   match /databases/{database}/documents {
