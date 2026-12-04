@@ -87,7 +87,7 @@ export function ProviderDetailModal({
   const handleStartCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (clientId === 'demo_user' || clientId.startsWith('preview_')) {
-      setErrors({ form: 'Please sign in with your account before paying so the booking can be safely attached to you.' });
+      setErrors({ form: 'Please sign in with your account before requesting a booking.' });
       return;
     }
     const validationErrors = validateBookingInput({
@@ -98,7 +98,6 @@ export function ProviderDetailModal({
       serviceMode: activeDeliveryMode,
       locationDetail,
     });
-
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -107,24 +106,8 @@ export function ProviderDetailModal({
     setErrors({});
     setSubmitting(true);
     try {
-      const res = await fetch('/api/whop/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          providerId: provider.id,
-          providerName: provider.fullName,
-          hourlyRate: provider.hourlyRate,
-          durationHours,
-          clientPlanId,
-        }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? 'Failed to initialize Whop checkout');
-      }
-      const session = (await res.json()) as CheckoutSessionResponse;
-      const bookingDraft: ServiceBooking = {
-        id: `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      const booking: ServiceBooking = {
+        id: `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
         clientId,
         clientName,
         providerId: provider.id,
@@ -137,26 +120,19 @@ export function ProviderDetailModal({
         taskSummary: taskSummary.trim(),
         locationDetail: activeDeliveryMode === 'physical'
           ? locationDetail.trim()
-          : 'Video link shared upon confirmation',
-        subtotalCents: session.subtotalCents,
-        platformFeeCents: session.platformFeeCents,
-        totalCents: session.amountCents,
-        whopCheckoutId: session.checkoutId,
+          : 'Online delivery',
+        subtotalCents: pricing.subtotalCents,
+        platformFeeCents: pricing.platformFeeCents,
+        totalCents: pricing.totalCents,
+        whopCheckoutId: 'pending_payment',
         paymentStatus: 'pending',
         status: 'pending',
         createdAtIso: new Date().toISOString(),
       };
-      if (!session.verificationToken) throw new Error('Secure payment verification could not be prepared.');
-      localStorage.setItem(`getrich1:whop-checkout:${session.checkoutId}`, JSON.stringify({
-        booking: bookingDraft,
-        verificationToken: session.verificationToken,
-        amountCents: session.amountCents,
-      }));
-      setCheckoutSession(session);
+      await onConfirmBooking(booking);
+      onClose();
     } catch (err) {
-      setErrors({
-        form: err instanceof Error ? err.message : 'Unable to start checkout.',
-      });
+      setErrors({ form: err instanceof Error ? err.message : 'Unable to send booking request.' });
     } finally {
       setSubmitting(false);
     }
@@ -262,7 +238,7 @@ export function ProviderDetailModal({
             </div>
           </div>
 
-          {/* Right: Contiguous Booking & Whop Checkout Module */}
+          {/* Right: Contiguous Booking & Payment after approval Module */}
           <div className="lg:col-span-5 p-6 sm:p-8 bg-zinc-50/70">
             <div className="flex items-baseline justify-between mb-6 pb-4 border-b border-zinc-200">
               <div>
@@ -506,12 +482,12 @@ export function ProviderDetailModal({
                   disabled={submitting}
                   className="w-full px-4 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {submitting ? 'Preparing Whop Checkout...' : 'Continue to Whop Checkout'}
+                  {submitting ? 'Sending request...' : 'Send booking request'}
                 </button>
 
                 <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Protected by Whop payment processing</span>
+                  <span>No payment is taken until the work is approved</span>
                 </p>
               </form>
             )}
