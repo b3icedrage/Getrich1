@@ -260,6 +260,36 @@ service cloud.firestore {
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
+    match /notifications/{notificationId} {
+      allow get, list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && incoming().keys().hasAll(['id', 'recipientId', 'bookingId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'recipientId', 'bookingId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && incoming().recipientId is string
+        && incoming().bookingId is string
+        && incoming().type in ['booking_request', 'booking_accepted']
+        && incoming().title is string && incoming().title.size() <= 100
+        && incoming().message is string && incoming().message.size() <= 300
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && (
+          (incoming().type == 'booking_request'
+            && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+            && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == request.auth.uid
+            && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == incoming().recipientId)
+          ||
+          (incoming().type == 'booking_accepted'
+            && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+            && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid
+            && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().recipientId)
+        );
+      allow update: if isVerifiedUser()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if false;
+    }
+
     match /subscriptions/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
