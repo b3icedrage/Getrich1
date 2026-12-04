@@ -48,7 +48,7 @@ service cloud.firestore {
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
         && (!data.keys().hasAny(['photoURL']) || (data.photoURL is string && data.photoURL.size() <= 500))
         && data.onboardingCompleted is bool
-        && data.role is string && data.role == 'member'
+        && data.role is string && data.role in ['member', 'buyer', 'seller']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -183,10 +183,10 @@ service cloud.firestore {
             isOwner(userId)
             && incoming().uid == existing().uid
             && incoming().email == existing().email
-            && incoming().role == existing().role
+            && (incoming().role == existing().role || (existing().role in ['member', 'buyer'] && incoming().role == 'seller'))
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'onboardingCompleted', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'onboardingCompleted', 'role', 'updatedAt'])
           )
         );
       allow delete: if isValidId(userId) && isAdmin();
