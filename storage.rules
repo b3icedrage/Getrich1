@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function booking(bookingId) {
+      return firestore.get(/databases/(default)/documents/bookings/$(bookingId)).data;
+    }
+    function isBuyer(bookingId) {
+      return signedIn() && booking(bookingId).clientId == request.auth.uid;
+    }
+    function isSeller(bookingId) {
+      return signedIn() && booking(bookingId).providerOwnerId == request.auth.uid;
+    }
+    function deliverable(bookingId, fileId) {
+      return firestore.exists(/databases/(default)/documents/bookings/$(bookingId)/deliverables/$(fileId))
+        && firestore.get(/databases/(default)/documents/bookings/$(bookingId)/deliverables/$(fileId)).data.expiresAt > request.time;
+    }
+
+    match /bookings/{bookingId}/{fileId}/{fileName} {
+      allow create: if isSeller(bookingId)
+        && booking(bookingId).status == 'confirmed'
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('application/(pdf|zip|vnd.openxmlformats-officedocument.*)|image/.*|text/.*');
+      allow get, list: if deliverable(bookingId, fileId)
+        && (isSeller(bookingId) || (isBuyer(bookingId) && booking(bookingId).paymentStatus == 'paid'));
+      allow update, delete: if false;
+    }
+  }
+}
