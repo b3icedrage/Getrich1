@@ -10,6 +10,7 @@ export interface WhopCheckoutSession {
   mode: 'live' | 'sandbox';
   kind: 'booking' | 'subscription';
   checkoutUrl?: string;
+  verificationToken?: string;
   status: 'requires_confirmation' | 'paid' | 'failed';
   amountCents: number;
   subtotalCents: number;
@@ -70,6 +71,24 @@ export function verifyWhopWebhookSignature(
   }
 
   return { valid: false, reason: 'Signature mismatch' };
+}
+
+export function createCheckoutVerificationToken(checkoutId: string, amountCents: number): string {
+  const secret = process.env.WHOP_API_KEY?.trim();
+  if (!secret) throw new Error('Whop API key is not configured');
+  return crypto.createHmac('sha256', secret).update(`${checkoutId}:${amountCents}`).digest('hex');
+}
+
+export function verifyCheckoutVerificationToken(
+  checkoutId: string,
+  amountCents: number,
+  token: string
+): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return false;
+  const expected = createCheckoutVerificationToken(checkoutId, amountCents);
+  const a = Buffer.from(expected, 'hex');
+  const b = Buffer.from(token, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function getWhopApiBaseUrl(): string {
@@ -326,6 +345,7 @@ export async function createWhopBookingCheckout(params: {
       mode: 'live',
       kind: 'booking',
       checkoutUrl: safeCheckoutUrl,
+      verificationToken: createCheckoutVerificationToken(data.id, pricing.totalCents),
       status: 'requires_confirmation',
       amountCents: pricing.totalCents,
       subtotalCents: pricing.subtotalCents,
