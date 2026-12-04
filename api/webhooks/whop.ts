@@ -38,18 +38,21 @@ export default async function handler(req: any, res: any) {
     await db.runTransaction(async (tx) => {
       const eventRef = db.collection('whopWebhookEvents').doc(webhookId);
       const orderRef = db.collection('orders').doc(orderId);
-      const [eventSnap, orderSnap] = await Promise.all([tx.get(eventRef), tx.get(orderRef)]);
+      const privateDetailsRef = orderRef.collection('private').doc('booking_details');
+      const [eventSnap, orderSnap, privateDetailsSnap] = await Promise.all([tx.get(eventRef), tx.get(orderRef), tx.get(privateDetailsRef)]);
       if (eventSnap.exists) return;
       if (!orderSnap.exists) throw new Error('Order referenced by Whop payment was not found.');
       const order = orderSnap.data()!;
       if (order.whop_payment_id && order.whop_payment_id !== paymentId) throw new Error('Order already has a different Whop payment ID.');
       if (order.status !== 'PENDING_PAYMENT' && order.status !== 'FUNDS_HELD') throw new Error('Order is not awaiting payment.');
+      if (!privateDetailsSnap.exists) throw new Error('Private booking details are missing.');
       if (typeof payment.amount === 'number' && Math.round(payment.amount * 100) !== Number(order.total_amount)) throw new Error('Whop payment amount does not match order total.');
       tx.set(eventRef, { id: webhookId, type: event.type, orderId, paymentId, receivedAt: FieldValue.serverTimestamp() });
       tx.update(orderRef, {
         whop_payment_id: paymentId,
         status: 'FUNDS_HELD',
         privateDetailsUnlocked: true,
+        booking_details: { ...order.booking_details, ...privateDetailsSnap.data() },
         paymentConfirmedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
