@@ -1,6 +1,7 @@
 import React from 'react';
 import { BadgeCheck, CreditCard, Globe2, LockKeyhole, MapPinned, ShieldCheck, Sparkles } from 'lucide-react';
 import { MarketplaceHero } from './MarketplaceHero';
+import { TrustSidebar } from './TrustSidebar';
 import { ServiceCard } from './ServiceCard';
 import {
   SERVICE_CATEGORIES,
@@ -92,6 +93,8 @@ export function DirectoryView({
           <p className="text-xs text-guild-400">{filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
         </div>
 
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
         <div className="mb-7 rounded-3xl border border-guild-700 bg-guild-900 p-4 sm:p-5">
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setCategory('All')} className={`rounded-full px-3.5 py-2 text-xs font-bold ${filters.category === 'All' ? 'bg-emerald-400 text-guild-950' : 'border border-guild-700 bg-guild-950 text-guild-400 hover:text-white'}`}>All categories</button>
@@ -133,44 +136,8 @@ export function DirectoryView({
             <button type="button" onClick={resetFilters} className="mt-5 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-bold text-guild-950">Reset filters</button>
           </div>
         )}
-      </section>
-
-      <section aria-labelledby="trust-heading" className="mx-auto mt-16 max-w-[1240px] px-5 sm:px-8">
-        <div className="rounded-[28px] border border-emerald-500/30 bg-[linear-gradient(145deg,#0F292E,#131B2E)] p-6 shadow-2xl shadow-black/20 sm:p-9">
-          <div className="grid gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Guildwork protection</p>
-              <h2 id="trust-heading" className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">A clearer, safer way to book work</h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">Payments are processed through Whop. A booking is not marked paid until the payment is verified. Review the agreed work and checkout terms before approving the next step.</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
-                <LockKeyhole className="h-5 w-5 text-emerald-300" />
-                <h3 className="mt-3 text-sm font-bold text-white">Payment verification</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">Whop payment status is checked before a booking is treated as paid.</p>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
-                <CreditCard className="h-5 w-5 text-emerald-300" />
-                <h3 className="mt-3 text-sm font-bold text-white">Payment methods</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">Available options are shown by Whop at checkout and can vary by country. M-Pesa and bank transfer are not promised unless shown there.</p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-7 grid gap-3 border-t border-emerald-200/10 pt-6 sm:grid-cols-3">
-            <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
-              <BadgeCheck className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Identity verification</h3><p className="mt-0.5 text-[11px] text-white/55">Badge appears only when confirmed</p></div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
-              <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Secure checkout</h3><p className="mt-0.5 text-[11px] text-white/55">Processed by Whop</p></div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
-              <Sparkles className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Provider profiles</h3><p className="mt-0.5 text-[11px] text-white/55">Review skills and work details</p></div>
-            </div>
-          </div>
-          <p className="mt-5 text-[11px] leading-5 text-white/45">Escrow release terms, M-Pesa availability and bank-transfer support should be displayed only after those features are enabled and verified for your Whop account.</p>
+        </div>
+        <TrustSidebar />
         </div>
       </section>
 
