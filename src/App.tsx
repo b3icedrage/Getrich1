@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   auth,
   collection,
@@ -16,6 +16,8 @@ import {
   Timestamp,
   setDoc,
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  updateProfile,
   signOut,
   updateDoc,
   where,
@@ -78,6 +80,8 @@ function MarketplaceApp() {
   const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
   const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
   const [firstTimeOnboarding, setFirstTimeOnboarding] = useState(false);
+  const pendingSignupRole = useRef<'buyer' | 'seller'>('buyer');
+  const pendingSignupName = useRef('');
 
   const [filters, setFilters] = useState<DirectoryFilters>({
     query: '',
@@ -117,18 +121,18 @@ function MarketplaceApp() {
             await setDoc(userRef, {
               uid: user.uid,
               email: user.email ?? '',
-              displayName: user.displayName ?? 'Member',
+              displayName: pendingSignupName.current || user.displayName || 'Member',
               photoURL: user.photoURL ?? '',
               onboardingCompleted: false,
-              role: 'member',
+              role: pendingSignupRole.current,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
-            setFirstTimeOnboarding(true);
-            setActiveTab('profile');
+            if (pendingSignupRole.current === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
+            else { setFirstTimeOnboarding(false); setActiveTab('directory'); }
           } else {
-            const data = snap.data() as { onboardingCompleted?: boolean };
-            if (!data.onboardingCompleted) {
+            const data = snap.data() as { onboardingCompleted?: boolean; role?: string };
+            if (!data.onboardingCompleted && data.role === 'seller') {
               setFirstTimeOnboarding(true);
               setActiveTab('profile');
             }
@@ -323,11 +327,23 @@ function MarketplaceApp() {
     [allProviders, activeUserId]
   );
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (role: 'buyer' | 'seller') => {
+    pendingSignupRole.current = role;
+    pendingSignupName.current = '';
     await signInWithPopup(auth, googleProvider);
   };
 
-  const handleDemoSignIn = (fullName: string) => {
+  const handleEmailSignUp = async (details: { fullName: string; email: string; password: string; role: 'buyer' | 'seller' }) => {
+    pendingSignupRole.current = details.role;
+    pendingSignupName.current = details.fullName;
+    const credential = await createUserWithEmailAndPassword(auth, details.email, details.password);
+    await updateProfile(credential.user, { displayName: details.fullName });
+    await setDoc(doc(db, 'users', credential.user.uid), { uid: credential.user.uid, email: credential.user.email ?? details.email, displayName: details.fullName, photoURL: credential.user.photoURL ?? '', onboardingCompleted: false, role: details.role, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    setFirstTimeOnboarding(details.role === 'seller');
+    setActiveTab(details.role === 'seller' ? 'profile' : 'directory');
+  };
+
+  const handleDemoSignIn = (fullName: string, role: 'buyer' | 'seller') => {
     const uid = `preview_${fullName.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 24)}`;
     setPreviewUser({
       uid,
@@ -336,8 +352,8 @@ function MarketplaceApp() {
       isPreview: true,
     });
     setSubscription((prev) => ({ ...prev, userId: uid }));
-    setFirstTimeOnboarding(true);
-    setActiveTab('profile');
+    setFirstTimeOnboarding(role === 'seller');
+    setActiveTab(role === 'seller' ? 'profile' : 'directory');
   };
 
   const handleSignOut = async () => {
@@ -388,6 +404,7 @@ function MarketplaceApp() {
           });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             displayName: profileData.fullName,
+            role: 'seller',
             onboardingCompleted: true,
             updatedAt: serverTimestamp(),
           });
@@ -809,6 +826,7 @@ function MarketplaceApp() {
         isOpen={signInModalOpen}
         onClose={() => setSignInModalOpen(false)}
         onGoogleSignIn={handleGoogleSignIn}
+        onEmailSignUp={handleEmailSignUp}
         onDemoSignIn={handleDemoSignIn}
       />
 
