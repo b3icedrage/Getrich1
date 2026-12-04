@@ -106,12 +106,13 @@ service cloud.firestore {
         'id', 'clientId', 'clientName', 'providerId', 'providerOwnerId', 'providerName',
         'serviceMode', 'scheduledDate', 'timeSlot', 'durationHours', 'taskSummary',
         'locationDetail', 'subtotalCents', 'platformFeeCents', 'totalCents',
-        'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt',
+        'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt', 'clientEmail',
         'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId', 'whopCheckoutUrl', 'payoutTransferId'
       ])
       && isValidId(data.id)
       && isValidId(data.clientId)
       && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 80
+      && (!data.keys().hasAny(['clientEmail']) || (data.clientEmail is string && data.clientEmail.size() <= 254))
       && isValidId(data.providerId)
       && isValidId(data.providerOwnerId)
       && data.providerName is string && data.providerName.size() >= 2 && data.providerName.size() <= 80
