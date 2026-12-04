@@ -16,9 +16,9 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
     <article className="group flex h-full flex-col rounded-2xl border border-guild-700/90 bg-guild-900 p-4 shadow-lg shadow-black/10 transition-all duration-200 hover:-translate-y-1 hover:border-emerald-400/45 hover:bg-guild-850 hover:shadow-xl hover:shadow-black/25 sm:p-5">
       <div className="flex items-start gap-3.5">
         {provider.avatarUrl && !imageFailed ? (
-          <img src={provider.avatarUrl} alt="" loading="lazy" onError={() => setImageFailed(true)} className="h-14 w-14 shrink-0 rounded-xl border border-guild-700 object-cover" />
+          <img src={provider.avatarUrl} alt="" loading="lazy" onError={() => setImageFailed(true)} className="h-16 w-16 shrink-0 rounded-xl border border-guild-700 object-cover" />
         ) : (
-          <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-sm font-extrabold text-emerald-300">{initials}</div>
+          <div aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-base font-extrabold text-emerald-300">{initials}</div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -40,13 +40,19 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
           </div>
         </div>
       </div>
-      <p className="mt-3 line-clamp-2 text-xs leading-5 text-guild-400">{provider.bio}</p>
+
+      <p className="mt-4 line-clamp-2 min-h-10 text-xs leading-5 text-guild-400">{provider.bio}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {provider.skills.slice(0, 3).map((skill) => <span key={skill} className="rounded-lg border border-guild-700 bg-guild-950/70 px-2 py-1 text-[10px] text-guild-100/75">{skill}</span>)}
       </div>
-      <div className="mt-4 flex items-end justify-between gap-3 border-t border-guild-700 pt-4">
+
+      <div className="mt-auto flex items-end justify-between gap-3 border-t border-guild-700 pt-4">
         <div className="min-w-0 text-xs">
-          {provider.isSeed === true ? <span className="font-medium text-amber-300">Sample listing · metrics not verified</span> : <span className="font-semibold text-guild-100">{provider.completedBookings.toLocaleString()} jobs completed</span>}
+          {provider.isSeed === true ? (
+            <span className="font-medium text-amber-300">Sample listing · metrics not verified</span>
+          ) : (
+            <span className="font-semibold text-guild-100">{provider.completedBookings.toLocaleString()} jobs completed</span>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="font-mono text-lg font-extrabold tabular-nums text-white">$ {provider.hourlyRate}<span className="font-sans text-xs font-medium text-guild-400"> / hr</span></p>
