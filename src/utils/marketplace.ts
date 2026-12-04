@@ -34,6 +34,7 @@ export interface ProviderProfile {
   whopPlanTier: WhopPlanId;
   completedBookings: number;
   rating: number;
+  ratingCount?: number;
   isVerified?: boolean;
   averageResponseHours?: number;
   isActive: boolean;
