@@ -7,6 +7,7 @@ interface OrderEscrowTrackerProps {
   currentUserId: string;
   busy?: boolean;
   onApproveRelease: (orderId: string) => Promise<void>;
+  onStartWork: (orderId: string) => Promise<void>;
   onMarkDelivered: (orderId: string) => Promise<void>;
 }
 
@@ -17,7 +18,7 @@ const steps = [
   { key: 'released', title: 'Provider paid', detail: 'Buyer approval triggers the transfer.', icon: CircleDollarSign },
 ] as const;
 
-export function OrderEscrowTracker({ order, currentUserId, busy = false, onApproveRelease, onMarkDelivered }: OrderEscrowTrackerProps) {
+export function OrderEscrowTracker({ order, currentUserId, busy = false, onApproveRelease, onStartWork, onMarkDelivered }: OrderEscrowTrackerProps) {
   const isBuyer = currentUserId === order.buyer_id;
   const isProvider = currentUserId === order.provider_id;
   const currentStep = order.status === 'COMPLETED_RELEASED' ? 4 : order.status === 'DELIVERED' ? 3 : order.status === 'IN_PROGRESS' ? 2 : order.status === 'FUNDS_HELD' ? 1 : 0;
@@ -25,6 +26,7 @@ export function OrderEscrowTracker({ order, currentUserId, busy = false, onAppro
   const total = new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(order.total_amount / 100);
   const payout = new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(order.provider_payout_amount / 100);
   const canRelease = isBuyer && ['FUNDS_HELD', 'DELIVERED'].includes(order.status) && order.status !== 'COMPLETED_RELEASED';
+  const canStart = isProvider && order.status === 'FUNDS_HELD';
   const canDeliver = isProvider && ['FUNDS_HELD', 'IN_PROGRESS'].includes(order.status);
 
   return (
@@ -47,6 +49,7 @@ export function OrderEscrowTracker({ order, currentUserId, busy = false, onAppro
         <div><p className="text-[10px] text-slate-400">Provider payout</p><p className="mt-1 font-mono text-base font-bold text-emerald-300">{payout}</p></div>
       </div>
       {canRelease && <button type="button" disabled={busy} onClick={() => onApproveRelease(order.id)} className="mt-5 w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-[#071610] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Processing payout…' : 'Approve & Release Payout'}</button>}
+      {canStart && <button type="button" disabled={busy} onClick={() => onStartWork(order.id)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{busy ? 'Updating order…' : 'Start Work'}</button>}
       {canDeliver && <button type="button" disabled={busy} onClick={() => onMarkDelivered(order.id)} className="mt-5 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-50">{busy ? 'Updating order…' : 'Mark Service Delivered'}</button>}
       {order.status === 'COMPLETED_RELEASED' && <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-emerald-300"><BadgeCheck className="h-4 w-4" /> Provider transfer completed. Reference: {order.whop_transfer_id ?? 'confirmed'}</p>}
       <p className="mt-4 text-[10px] leading-4 text-slate-500">Payment confirmation means Whop reports the charge as successful. This tracker does not represent a segregated or regulated escrow account; payout depends on Whop transfer eligibility and availability.</p>
