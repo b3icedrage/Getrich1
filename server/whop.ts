@@ -373,6 +373,71 @@ export async function createWhopBookingCheckout(params: {
   };
 }
 
+export async function createWhopDeliveryCheckout(params: {
+  bookingId: string;
+  clientId: string;
+  providerId: string;
+  providerName: string;
+  totalCents: number;
+  redirectUrl: string;
+}): Promise<WhopCheckoutSession> {
+  const apiKey = process.env.WHOP_API_KEY?.trim();
+  const companyId = process.env.WHOP_COMPANY_ID?.trim();
+  if (!apiKey || !companyId) throw new Error('Whop live checkout is not configured.');
+
+  const variantId = await ensureWhopVariantId({
+    apiKey,
+    companyId,
+    cacheKey: `delivery:${companyId}:${params.totalCents}`,
+    billingType: 'one_time',
+    initialPriceDollars: Number((params.totalCents / 100).toFixed(2)),
+    title: 'Getrich1 completed service',
+  });
+  const response = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'Api-Version-Date': '2026-12-04',
+    },
+    body: JSON.stringify({
+      account_id: companyId,
+      variant_id: variantId,
+      redirect_url: params.redirectUrl,
+      mode: 'payment',
+      metadata: {
+        booking_id: params.bookingId,
+        client_id: params.clientId,
+        provider_id: params.providerId,
+        provider_name: params.providerName,
+      },
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Whop checkout creation failed (${response.status}): ${detail.slice(0, 200)}`);
+  }
+  const data = await response.json() as { id?: string; purchase_url?: string };
+  if (!data.id || !data.purchase_url?.startsWith('https://')) {
+    throw new Error('Whop did not return a valid checkout URL.');
+  }
+  return {
+    checkoutId: data.id,
+    mode: 'live',
+    kind: 'booking',
+    checkoutUrl: data.purchase_url,
+    verificationToken: createCheckoutVerificationToken(data.id, params.totalCents),
+    status: 'requires_confirmation',
+    amountCents: params.totalCents,
+    subtotalCents: params.totalCents,
+    platformFeeCents: 0,
+    feeRatePercent: 0,
+    providerId: params.providerId,
+    providerName: params.providerName,
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export async function createWhopSubscriptionCheckout(params: {
   planId: WhopPlanId;
   userId: string;
