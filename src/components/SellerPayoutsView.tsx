@@ -3,7 +3,7 @@ import { loadWhopElements } from '@whop/embedded-components-vanilla-js';
 import { Elements, PayoutsSession, VerifyElement, AddPayoutMethodElement } from '@whop/embedded-components-react-js';
 import type { User } from 'firebase/auth';
 
-function SellerPayoutEmbed({ companyId, user }: { companyId: string; user: User }) {
+function SellerPayoutEmbed({ companyId, user, onRefresh }: { companyId: string; user: User; onRefresh: () => Promise<void> }) {
   const elements = useMemo(() => loadWhopElements({
     environment: import.meta.env.VITE_WHOP_ENVIRONMENT === 'production' ? 'production' : 'sandbox',
   }), []);
@@ -24,7 +24,7 @@ function SellerPayoutEmbed({ companyId, user }: { companyId: string; user: User 
           <div className="rounded-lg border border-zinc-200 p-4">
             <h3 className="text-sm font-semibold text-zinc-900">Identity verification</h3>
             <p className="mb-3 mt-1 text-xs text-zinc-600">Whop securely collects and reviews the seller's identity information.</p>
-            <VerifyElement options={{ includeControls: true }} />
+            <VerifyElement options={{ includeControls: true, onVerificationSubmitted: async () => { await onRefresh(); } }} />
           </div>
           <div className="rounded-lg border border-zinc-200 p-4">
             <h3 className="text-sm font-semibold text-zinc-900">Payout method</h3>
@@ -117,7 +117,7 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
             </div>
             {verified && <p className="mt-3 text-xs font-semibold text-emerald-700">Whop identity verification is approved.</p>}
           </div>
-          <SellerPayoutEmbed companyId={companyId} user={user} />
+          <SellerPayoutEmbed companyId={companyId} user={user} onRefresh={syncStatus} />
         </>
       )}
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
