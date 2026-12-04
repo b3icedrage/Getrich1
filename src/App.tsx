@@ -215,7 +215,10 @@ function MarketplaceApp() {
             whopCheckoutId: String(d.whopCheckoutId ?? ''),
             paymentStatus: (d.paymentStatus as ServiceBooking['paymentStatus']) ?? 'paid',
             status: (d.status as BookingStatus) ?? 'confirmed',
-            createdAtIso: new Date().toISOString(),
+            createdAtIso: d.createdAt?.toDate?.()?.toISOString?.() ?? new Date().toISOString(),
+            deliverablesExpireAtIso: d.deliverablesExpireAt?.toDate?.()?.toISOString?.(),
+            payoutStatus: d.payoutStatus as ServiceBooking['payoutStatus'],
+            whopPaymentId: typeof d.whopPaymentId === 'string' ? d.whopPaymentId : undefined,
           });
         });
         setBookings((prev) => {
@@ -553,6 +556,46 @@ function MarketplaceApp() {
     })();
   }, [authReady, firebaseUser]);
 
+  const handleSellerDelivered = async (bookingId: string, expiresAt: Date) => {
+    if (!firebaseUser) throw new Error('Sign in as the seller to submit work.');
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target || target.providerOwnerId !== firebaseUser.uid || target.status !== 'confirmed') {
+      throw new Error('Only the assigned seller can submit work for a confirmed booking.');
+    }
+    await updateDoc(doc(db, 'bookings', bookingId), {
+      status: 'delivered',
+      deliverablesExpireAt: Timestamp.fromDate(expiresAt),
+      updatedAt: serverTimestamp(),
+    });
+    const notificationId = `${bookingId}_delivered_${Date.now()}`;
+    await setDoc(doc(db, 'notifications', notificationId), {
+      id: notificationId,
+      recipientId: target.clientId,
+      bookingId,
+      type: 'work_delivered',
+      title: 'Your work is ready',
+      message: `${target.providerName} submitted the work. Review it and approve payment to unlock your files.`,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  };
+
+  const handleApproveAndPay = async (bookingId: string) => {
+    if (!firebaseUser) {
+      setSignInModalOpen(true);
+      return;
+    }
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch('/api/whop/booking-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ bookingId }),
+    });
+    const data = await response.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
+    if (!response.ok || !data.checkoutUrl) throw new Error(data.error || 'Could not start Whop checkout.');
+    window.location.assign(data.checkoutUrl);
+  };
+
   const handleUpdateBookingStatus = async (
     bookingId: string,
     nextStatus: BookingStatus
@@ -715,6 +758,8 @@ function MarketplaceApp() {
             bookings={bookings}
             currentUserId={activeUserId}
             onUpdateBookingStatus={handleUpdateBookingStatus}
+            onSellerDelivered={handleSellerDelivered}
+            onApproveAndPay={handleApproveAndPay}
             onExploreDirectory={() => setActiveTab('directory')}
           />
         )}
