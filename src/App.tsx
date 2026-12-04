@@ -537,53 +537,36 @@ function MarketplaceApp() {
   };
 
   const handleConfirmBooking = async (booking: ServiceBooking) => {
-    if (firebaseUser && !booking.providerId.startsWith('seed_')) {
-      try {
-        await setDoc(doc(db, 'bookings', booking.id), {
-          id: booking.id,
-          clientId: firebaseUser.uid,
-          clientName: booking.clientName,
-          clientEmail: booking.clientEmail ?? firebaseUser.email ?? '',
-          providerId: booking.providerId,
-          providerOwnerId: booking.providerOwnerId,
-          providerName: booking.providerName,
-          serviceMode: booking.serviceMode,
+    if (!firebaseUser) throw new Error('Sign in before booking a service.');
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch('/api/bookings/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        providerId: booking.providerId,
+        serviceId: booking.providerId,
+        serviceType: booking.serviceMode === 'physical' ? 'PHYSICAL' : 'ONLINE',
+        bookingDetails: {
           scheduledDate: booking.scheduledDate,
           timeSlot: booking.timeSlot,
           durationHours: booking.durationHours,
-          taskSummary: booking.taskSummary,
-          locationDetail: booking.locationDetail,
-          subtotalCents: booking.subtotalCents,
-          platformFeeCents: booking.platformFeeCents,
-          totalCents: booking.totalCents,
-          whopCheckoutId: 'pending_payment',
-          paymentStatus: 'pending',
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        try {
-          await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
-            id: `${booking.id}_new_request`,
-            recipientId: booking.providerOwnerId,
-            bookingId: booking.id,
-            type: 'booking_request',
-            title: 'New service request',
-            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`.slice(0, 300),
-            read: false,
-            createdAt: serverTimestamp(),
-          });
-        } catch (notificationError) {
-          console.warn('Booking saved; notification write will retry after Firestore rules are published.', notificationError);
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
-      }
-    } else {
-      setBookings((prev) => [booking, ...prev]);
+          projectBrief: booking.taskSummary,
+          address: booking.locationDetail,
+        },
+      }),
+    });
+    const result = await response.json().catch(() => ({})) as { orderId?: string; checkoutUrl?: string; error?: string };
+    if (!response.ok || !result.orderId || !result.checkoutUrl) {
+      throw new Error(result.error || 'Unable to create the Whop booking checkout.');
     }
     setActiveTab('bookings');
+    window.location.assign(result.checkoutUrl);
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('order_id')) setActiveTab('bookings');
+  }, []);
 
   // Verify buyer-approved delivery payments on the server after Whop redirects back.
   useEffect(() => {
