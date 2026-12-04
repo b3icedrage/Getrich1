@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { X, ArrowRight, ShieldCheck } from 'lucide-react';
+import { X, ArrowRight, ShieldCheck, UserRound, BriefcaseBusiness } from 'lucide-react';
+
+type AccountRole = 'buyer' | 'seller';
 
 interface SignInModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onGoogleSignIn: () => Promise<void>;
-  onDemoSignIn: (fullName: string) => void;
+  onGoogleSignIn: (role: AccountRole) => Promise<void>;
+  onEmailSignUp: (details: { fullName: string; email: string; password: string; role: AccountRole }) => Promise<void>;
+  onDemoSignIn: (fullName: string, role: AccountRole) => void;
 }
 
 export function SignInModal({
@@ -13,10 +16,15 @@ export function SignInModal({
   onClose,
   onGoogleSignIn,
   onDemoSignIn,
+  onEmailSignUp,
 }: SignInModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [demoName, setDemoName] = useState('Jordan Taylor');
+  const [demoName, setDemoName] = useState('');
+  const [role, setRole] = useState<AccountRole>('buyer');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   if (!isOpen) return null;
 
@@ -24,7 +32,7 @@ export function SignInModal({
     setError(null);
     setLoading(true);
     try {
-      await onGoogleSignIn();
+      await onGoogleSignIn(role);
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
@@ -41,7 +49,7 @@ export function SignInModal({
       setError('Enter your name (at least 2 characters) to register a preview account.');
       return;
     }
-    onDemoSignIn(cleaned);
+    onDemoSignIn(cleaned, role);
     onClose();
   };
 
@@ -59,7 +67,7 @@ export function SignInModal({
               Sign in or register
             </h2>
             <p className="text-sm text-zinc-600 mt-1">
-              New members are guided directly to create a professional skills profile.
+              Choose whether you want to hire talent or offer your services.
             </p>
           </div>
           <button
@@ -81,6 +89,18 @@ export function SignInModal({
           </div>
         )}
 
+        <div className="grid grid-cols-2 gap-3 mb-5">
+          <button type="button" onClick={() => setRole('buyer')} aria-pressed={role === 'buyer'} className={`rounded-lg border p-3 text-left ${role === 'buyer' ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700' : 'border-zinc-200 hover:bg-zinc-50'}`}><UserRound className="w-5 h-5 mb-2 text-blue-700" /><span className="block text-sm font-semibold">I'm a buyer</span><span className="block text-xs text-zinc-600 mt-1">Find and book services.</span></button>
+          <button type="button" onClick={() => setRole('seller')} aria-pressed={role === 'seller'} className={`rounded-lg border p-3 text-left ${role === 'seller' ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700' : 'border-zinc-200 hover:bg-zinc-50'}`}><BriefcaseBusiness className="w-5 h-5 mb-2 text-blue-700" /><span className="block text-sm font-semibold">I'm a seller</span><span className="block text-xs text-zinc-600 mt-1">Offer services and earn.</span></button>
+        </div>
+
+        <form onSubmit={(e) => { e.preventDefault(); if (fullName.trim().length < 2) { setError('Enter your full name.'); return; } if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; } setError(null); setLoading(true); void onEmailSignUp({fullName: fullName.trim(), email: email.trim(), password, role}).then(onClose).catch(err => setError(err instanceof Error ? err.message : 'Unable to create your account.')).finally(() => setLoading(false)); }} className="space-y-3 mb-4">
+          <input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" autoComplete="name" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
+          <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
+          <input required type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="Password (at least 8 characters)" autoComplete="new-password" className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-lg" />
+          <button type="submit" disabled={loading} className="w-full px-4 py-3 text-sm font-medium text-white bg-zinc-950 rounded-lg disabled:opacity-60">{loading ? 'Creating account...' : 'Sign up with email'}</button>
+        </form>
+
         <button
           type="button"
           onClick={handleGoogle}
@@ -93,7 +113,7 @@ export function SignInModal({
 
         <div className="my-6 flex items-center gap-3">
           <div className="h-px flex-1 bg-zinc-200" />
-          <span className="text-xs text-zinc-500">or register in preview session</span>
+          <span className="text-xs text-zinc-500">or try preview</span>
           <div className="h-px flex-1 bg-zinc-200" />
         </div>
 
