@@ -8,7 +8,8 @@ Getrich1 is a service marketplace with buyer requests, seller acceptance, work d
 - Sellers receive in-app booking notifications and can accept or decline.
 - Sellers can upload multiple delivery files to private Firebase Storage.
 - Buyer downloads are blocked by Storage Rules until the booking is paid.
-- Delivery access expires after 72 hours; Vercel's Hobby plan runs the physical cleanup job daily, so physical object deletion can lag the access cutoff by up to 24 hours.
+- Delivery access expires after 72 hours; Storage Rules enforce the cutoff, while Vercel's Hobby plan runs physical cleanup daily, so object deletion can lag the access cutoff by up to 24 hours.
+- Because Firebase Storage Rules can read only the default Firestore database when multiple databases are active, a server-only `storageBookings` authorization mirror is maintained in the default database. The marketplace's main data remains in its named Firestore database.
 - Buyer checkout is created only after a seller submits work.
 - The server verifies the Whop payment against the booking and then attempts an idempotent transfer to the seller's connected Whop account.
 - Seller onboarding uses Whop connected accounts and embedded identity/payout components.
@@ -27,7 +28,7 @@ Add these under Project → Settings → Environment Variables (Production):
 - `FIREBASE_DATABASE_ID` — Firestore database ID; defaults to `ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72`.
 - `CRON_SECRET` — a random secret used by the scheduled 72-hour cleanup endpoint (already configured in Vercel).
 
-The Firebase service account needs permission to verify Firebase ID tokens, read/write the Firestore database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles.
+The Firebase service account needs permission to verify Firebase ID tokens, read/write both the named marketplace database and the default authorization-mirror database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles. The Firebase project must also have a `(default)` Firestore database provisioned; the app's marketplace database is a separate named database.
 
 ### GitHub Actions secrets for publishing Firebase rules
 
