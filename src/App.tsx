@@ -29,6 +29,7 @@ import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
+import { SellerPayoutsView } from './components/SellerPayoutsView';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
   filterAndSortProviders,
@@ -348,7 +349,7 @@ function MarketplaceApp() {
   };
 
   const handleNavigate = (tab: ActiveTab) => {
-    if (tab === 'profile' && !isSignedIn) {
+    if ((tab === 'profile' || tab === 'payouts') && !isSignedIn) {
       setSignInModalOpen(true);
       return;
     }
@@ -741,6 +742,10 @@ function MarketplaceApp() {
             onOpenBooking={() => setActiveTab('bookings')}
             onMarkRead={handleMarkNotificationRead}
           />
+        )}
+
+        {activeTab === 'payouts' && (
+          <SellerPayoutsView user={firebaseUser} />
         )}
 
         {activeTab === 'subscriptions' && (
