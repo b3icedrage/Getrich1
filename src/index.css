@@ -5,14 +5,20 @@
   --guild-bg: #080f16;
   --guild-surface: #101b25;
   --guild-surface-raised: #14232d;
+  --guild-card: #101b25;
+  --guild-card-hover: #172a34;
   --guild-border: #263943;
+  --guild-border-strong: #34505a;
   --guild-text: #f4f8f7;
   --guild-muted: #9aadb0;
   --guild-emerald: #10b981;
   --guild-emerald-bright: #34d399;
+  --guild-emerald-border: rgb(16 185 129 / 30%);
   --guild-gold: #fbbf24;
   --guild-trust-start: #0f292e;
   --guild-trust-end: #131b2e;
+  --guild-trust-gradient: linear-gradient(145deg, #0f292e, #131b2e);
+  --guild-focus: #6ee7b7;
 }
 
 @theme {
@@ -21,9 +27,10 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-guild-950: #080f16;
   --color-guild-900: #101b25;
-  --color-guild-850: #14232d;
+  --color-guild-850: #172a34;
   --color-guild-800: #1b303a;
   --color-guild-700: #263943;
+  --color-guild-600: #34505a;
   --color-guild-500: #71878b;
   --color-guild-400: #9aadb0;
   --color-guild-100: #e5efed;
