@@ -1,4 +1,4 @@
-import { adminDb, verifyFirebaseRequest } from '../../server/firebase-admin.js';
+import { adminDb, adminDefaultDb, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { getWhopApiBaseUrl } from '../../server/whop.js';
 import { transferBookingToSeller } from '../../server/payouts.js';
 
@@ -69,6 +69,12 @@ export default async function handler(req: any, res: any) {
       }
     });
 
+    await adminDefaultDb().collection('storageBookings').doc(bookingId).set({
+      clientId: String(booking.clientId),
+      providerOwnerId: String(booking.providerOwnerId),
+      paymentStatus: 'paid',
+      updatedAt: new Date(),
+    }, { merge: true });
     const payout = await transferBookingToSeller(bookingId);
     return res.status(200).json({ verified: true, paymentId, payout });
   } catch (error) {
