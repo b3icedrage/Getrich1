@@ -76,19 +76,28 @@ test('buildBookingCheckoutPayload builds account_id and variant_id checkout conf
   assert.equal(payload.metadata.total_cents, '20520');
 });
 
-test('buildSubscriptionCheckoutPayload builds account_id and variant_id checkout configuration', () => {
+test('buildSubscriptionCheckoutPayload creates an inline recurring variant without a double initial charge', () => {
   const payload = buildSubscriptionCheckoutPayload({
     companyId: 'biz_123',
-    variantId: 'plan_pro_123',
     planId: 'pro',
     userId: 'u_1',
+    monthlyPriceCents: 1900,
     redirectUrl: 'https://example.com',
-  }) as { account_id: string; variant_id: string; mode: string; metadata: { plan_id: string } };
+  }) as {
+    account_id: string;
+    redirect_url: string;
+    metadata: { plan_id: string; user_id: string };
+    variant: { billing_type: string; initial_price: number; renewal_price: number; billing_period: number };
+  };
 
   assert.equal(payload.account_id, 'biz_123');
-  assert.equal(payload.variant_id, 'plan_pro_123');
-  assert.equal(payload.mode, 'payment');
+  assert.equal(payload.redirect_url, 'https://example.com');
   assert.equal(payload.metadata.plan_id, 'pro');
+  assert.equal(payload.metadata.user_id, 'u_1');
+  assert.equal(payload.variant.billing_type, 'renewal');
+  assert.equal(payload.variant.initial_price, 0);
+  assert.equal(payload.variant.renewal_price, 19);
+  assert.equal(payload.variant.billing_period, 30);
 });
 
 test('getWhopApiBaseUrl switches between production and sandbox Whop endpoints', () => {
