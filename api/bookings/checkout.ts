@@ -28,6 +28,12 @@ export default async function handler(req: any, res: any) {
         projectBrief.length < 5) {
       return res.status(400).json({ error: 'Complete the service type, date, time, duration and project brief.' });
     }
+    const parsedScheduleDate = new Date(`${scheduledDate}T00:00:00.000Z`);
+    if (Number.isNaN(parsedScheduleDate.getTime()) ||
+        parsedScheduleDate.toISOString().slice(0, 10) !== scheduledDate ||
+        scheduledDate < new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ error: 'Choose a valid service date that is not in the past.' });
+    }
     if (serviceType === 'PHYSICAL' && address.length < 8) {
       return res.status(400).json({ error: 'Enter the full service address for an in-person booking.' });
     }
