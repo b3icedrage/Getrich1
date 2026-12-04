@@ -136,41 +136,45 @@ export function DirectoryView({
       </section>
 
       <section aria-labelledby="trust-heading" className="mx-auto mt-16 max-w-[1240px] px-5 sm:px-8">
-        <div className="rounded-[28px] border border-emerald-500/30 bg-[linear-gradient(145deg,#0F292E,#131B2E)] p-6 shadow-2xl shadow-black/20 sm:p-9">
-          <div className="grid gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
+        <div className="rounded-[28px] border border-emerald-500/30 bg-guild-trust p-6 shadow-2xl shadow-black/20 sm:p-9">
+          <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Guildwork protection</p>
-              <h2 id="trust-heading" className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">A clearer, safer way to book work</h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">Payments are processed through Whop. A booking is not marked paid until the payment is verified. Review the agreed work and checkout terms before approving the next step.</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Guildwork guarantee &amp; trust</p>
+              <h2 id="trust-heading" className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Confidence starts with clear terms.</h2>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">Payments are processed through Whop, and Guildwork checks payment status before treating a booking as paid. Always review the booking terms and provider details before you proceed.</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200">Payment status verification</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-white/70">Transparent booking details</span>
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
+              <div className="rounded-2xl border border-emerald-300/20 bg-black/15 p-4">
                 <LockKeyhole className="h-5 w-5 text-emerald-300" />
-                <h3 className="mt-3 text-sm font-bold text-white">Payment verification</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">Whop payment status is checked before a booking is treated as paid.</p>
+                <h3 className="mt-3 text-sm font-bold text-white">Payment protection</h3>
+                <p className="mt-1 text-xs leading-5 text-white/60">Whop payment status is verified before a booking is marked paid. Escrow release-on-completion is not currently advertised as an active feature.</p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
+              <div className="rounded-2xl border border-emerald-300/20 bg-black/15 p-4">
                 <CreditCard className="h-5 w-5 text-emerald-300" />
-                <h3 className="mt-3 text-sm font-bold text-white">Payment methods</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">Available options are shown by Whop at checkout and can vary by country. M-Pesa and bank transfer are not promised unless shown there.</p>
+                <h3 className="mt-3 text-sm font-bold text-white">Supported payment methods</h3>
+                <p className="mt-1 text-xs leading-5 text-white/60">Whop shows the methods available to each customer at checkout. M-Pesa, cards and bank transfer availability must be confirmed in your live Kenya checkout before being promised.</p>
               </div>
             </div>
           </div>
           <div className="mt-7 grid gap-3 border-t border-emerald-200/10 pt-6 sm:grid-cols-3">
             <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
               <BadgeCheck className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Identity verification</h3><p className="mt-0.5 text-[11px] text-white/55">Badge appears only when confirmed</p></div>
+              <div><h3 className="text-xs font-bold text-white">Identity verified</h3><p className="mt-0.5 text-[11px] text-white/55">Verified badge shown only when confirmed</p></div>
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
               <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Secure checkout</h3><p className="mt-0.5 text-[11px] text-white/55">Processed by Whop</p></div>
+              <div><h3 className="text-xs font-bold text-white">Secure payments</h3><p className="mt-0.5 text-[11px] text-white/55">Checkout processed by Whop</p></div>
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-black/10 p-3.5">
               <Sparkles className="h-5 w-5 shrink-0 text-emerald-300" />
-              <div><h3 className="text-xs font-bold text-white">Provider profiles</h3><p className="mt-0.5 text-[11px] text-white/55">Review skills and work details</p></div>
+              <div><h3 className="text-xs font-bold text-white">Expert profiles</h3><p className="mt-0.5 text-[11px] text-white/55">Review skills, experience and work details</p></div>
             </div>
           </div>
-          <p className="mt-5 text-[11px] leading-5 text-white/45">Escrow release terms, M-Pesa availability and bank-transfer support should be displayed only after those features are enabled and verified for your Whop account.</p>
+          <p className="mt-5 text-[11px] leading-5 text-white/45">Guildwork does not currently claim to hold funds in escrow or release them only after job completion. Payment timing and available methods follow the verified Whop checkout and payout terms.</p>
         </div>
       </section>
 
