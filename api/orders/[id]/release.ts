@@ -3,6 +3,7 @@ import { getWhopApiBaseUrl } from '../../../server/whop.js';
 
 export default async function handler(req: any, res: any) {
   let activeOrderRef: any;
+  let payoutClaimed = false;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
     const buyer = await verifyFirebaseRequest(req);
@@ -36,6 +37,7 @@ export default async function handler(req: any, res: any) {
       return { state: 'claimed' };
     });
 
+    payoutClaimed = claim.state === 'claimed';
     if (claim.state === 'released') return res.status(200).json({ status: 'COMPLETED_RELEASED', transferId: claim.transferId });
     if (claim.state === 'processing') return res.status(202).json({ status: 'PROCESSING', message: 'Payout release is already being processed.' });
 
@@ -103,7 +105,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ status: 'COMPLETED_RELEASED', transferId: transfer.id, providerPayoutAmount: payoutAmount, currency: order.currency });
   } catch (error) {
     const statusCode = Number((error as any)?.statusCode) || 503;
-    if (activeOrderRef) {
+    if (activeOrderRef && payoutClaimed) {
       await activeOrderRef.update({ payout_status: 'FAILED', updated_at: new Date() }).catch(() => undefined);
     }
     console.error('Guildwork order payout release failed:', error);
