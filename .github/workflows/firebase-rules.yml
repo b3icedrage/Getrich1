@@ -30,6 +30,5 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
       - name: Deploy Firestore and Storage rules
-        env:
-          run: |
+        run: |
           firebase deploy --only firestore:rules,storage --project "getrich1-bde92" --non-interactive
