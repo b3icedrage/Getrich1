@@ -433,11 +433,12 @@ function MarketplaceApp() {
 
   // Whop redirects back with payment_id/status. Only a server-verified receipt can confirm a booking.
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady) return;
     const params = new URLSearchParams(window.location.search);
     const paymentId = params.get('payment_id') || params.get('payment');
     const status = params.get('status');
     if (!paymentId || !/^pay_[A-Za-z0-9]+$/.test(paymentId) || (status && !['success', 'succeeded'].includes(status))) return;
+    if (!firebaseUser) { setSignInModalOpen(true); return; }
 
     const pendingKeys = Object.keys(localStorage).filter((key) => key.startsWith('getrich1:whop-checkout:'));
     if (pendingKeys.length !== 1) {
@@ -460,6 +461,10 @@ function MarketplaceApp() {
         } | null;
         if (!saved?.booking || !saved.verificationToken || !saved.amountCents) {
           throw new Error('The pending booking details could not be recovered on this device.');
+        }
+
+        if (saved.booking.clientId !== firebaseUser.uid) {
+          throw new Error('Please sign in with the same account you used when starting this booking.');
         }
 
         const verifyRes = await fetch('/api/whop/verify', {
