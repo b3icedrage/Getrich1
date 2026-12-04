@@ -280,6 +280,47 @@ service cloud.firestore {
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
+
+    // --- Whop-backed order lifecycle ---
+    // Order documents are written only by trusted server routes/Admin SDK.
+    // Buyers can inspect their own intake before payment; providers only see
+    // private order data after Whop confirms payment.
+    match /orders/{orderId} {
+      allow get, list: if isVerifiedUser() && (
+        resource.data.buyer_id == request.auth.uid ||
+        (resource.data.provider_id == request.auth.uid && resource.data.status != 'PENDING_PAYMENT') ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+
+      match /messages/{messageId} {
+        function parentOrder() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        function orderChatUnlocked() {
+          return parentOrder().status in ['FUNDS_HELD', 'IN_PROGRESS', 'DELIVERED', 'COMPLETED_RELEASED', 'DISPUTED'];
+        }
+        function isOrderParticipant() {
+          return isVerifiedUser() && (
+            parentOrder().buyer_id == request.auth.uid ||
+            parentOrder().provider_id == request.auth.uid ||
+            isAdmin()
+          );
+        }
+        allow get, list: if isOrderParticipant() && orderChatUnlocked();
+        allow create: if isOrderParticipant()
+          && orderChatUnlocked()
+          && incoming().keys().hasAll(['sender_id', 'body', 'created_at'])
+          && incoming().keys().hasOnly(['sender_id', 'body', 'created_at'])
+          && incoming().sender_id == request.auth.uid
+          && incoming().body is string
+          && incoming().body.size() >= 1
+          && incoming().body.size() <= 4000
+          && incoming().created_at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /notifications/{notificationId} {
       allow get, list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
       allow create: if isVerifiedUser()
