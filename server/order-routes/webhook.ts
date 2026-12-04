@@ -25,7 +25,55 @@ export default async function handler(req: any, res: any) {
     }, secret);
     if (!signature.valid) return res.status(401).json({ error: 'Invalid Whop webhook signature.' });
 
-    const event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { id?: string } };
+    const event = JSON.parse(rawBody) as {
+      id?: string;
+      type?: string;
+      account_id?: string;
+      data?: {
+        id?: string;
+        status?: string;
+        metadata?: Record<string, unknown> | null;
+        destination?: { id?: string };
+        origin?: { id?: string };
+        amount?: { amount?: string | number; currency?: string } | null;
+      };
+    };
+
+    if (event.account_id && event.account_id !== companyId) {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    if ((event.type === 'transfer.completed' || event.type === 'transfer.failed') && event.data?.id) {
+      const orderId = String(event.data.metadata?.order_id ?? '');
+      if (!orderId) return res.status(200).json({ received: true, ignored: true });
+      const db = adminDb();
+      const orderRef = db.collection('orders').doc(orderId);
+      const orderSnap = await orderRef.get();
+      if (!orderSnap.exists) return res.status(200).json({ received: true, ignored: true });
+      const order = orderSnap.data()!;
+      if (String(order.whop_transfer_id ?? '') !== event.data.id ||
+          String(event.data.origin?.id ?? companyId) !== companyId ||
+          String(event.data.destination?.id ?? '') !== String(order.provider_whop_subaccount_id)) {
+        return res.status(200).json({ received: true, ignored: true });
+      }
+      if (event.type === 'transfer.completed' && event.data.status === 'succeeded') {
+        await orderRef.update({
+          status: 'COMPLETED_RELEASED',
+          payout_status: 'SUCCEEDED',
+          whop_transfer_id: event.data.id,
+          released_at: new Date(),
+          updated_at: new Date(),
+        });
+      } else if (event.type === 'transfer.failed' && event.data.status === 'failed') {
+        await orderRef.update({
+          payout_status: 'FAILED',
+          transfer_failure_reason: 'Whop reported that the transfer failed. Resolve or retry the same transfer in Whop.',
+          updated_at: new Date(),
+        });
+      }
+      return res.status(200).json({ received: true, orderId, event: event.type });
+    }
+
     if (event.type !== 'payment.succeeded' || !event.data?.id) {
       return res.status(200).json({ received: true, ignored: true });
     }
