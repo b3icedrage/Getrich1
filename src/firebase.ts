@@ -126,6 +126,5 @@ export {
   ref,
   uploadBytes,
   getBlob,
-  storage,
   type User,
 };
