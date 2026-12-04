@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BookingDeliverables } from './BookingDeliverables';
 import {
   formatCurrencyCents,
   type BookingStatus,
@@ -9,6 +10,8 @@ interface BookingsViewProps {
   bookings: ServiceBooking[];
   currentUserId: string;
   onUpdateBookingStatus: (bookingId: string, nextStatus: BookingStatus) => Promise<void>;
+  onSellerDelivered: (bookingId: string, expiresAt: Date) => Promise<void>;
+  onApproveAndPay: (bookingId: string) => Promise<void>;
   onExploreDirectory: () => void;
 }
 
@@ -18,13 +21,15 @@ export function BookingsView({
   bookings,
   currentUserId,
   onUpdateBookingStatus,
+  onSellerDelivered,
+  onApproveAndPay,
   onExploreDirectory,
 }: BookingsViewProps) {
   const [filterTab, setFilterTab] = useState<BookingFilterTab>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const filteredBookings = bookings.filter((b) => {
-    if (filterTab === 'upcoming') return b.status === 'pending' || b.status === 'confirmed';
+    if (filterTab === 'upcoming') return b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivered';
     if (filterTab === 'completed') return b.status === 'completed';
     if (filterTab === 'cancelled') return b.status === 'cancelled';
     return true;
@@ -162,6 +167,8 @@ export function BookingsView({
                                 ? 'text-red-700'
                                 : booking.status === 'confirmed'
                                   ? 'text-blue-700'
+                                  : booking.status === 'delivered'
+                                    ? 'text-violet-700'
                                   : 'text-amber-700'
                           }`}
                         >
@@ -169,6 +176,30 @@ export function BookingsView({
                         </span>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
+                        {booking.status === 'confirmed' && (
+                          <div className="min-w-[220px]">
+                            <BookingDeliverables booking={booking} isSeller={isProvider} onSellerDelivered={onSellerDelivered} />
+                          </div>
+                        )}
+                        {booking.status === 'delivered' && (
+                          <div className="min-w-[220px]">
+                            <BookingDeliverables booking={booking} isSeller={isProvider} onSellerDelivered={onSellerDelivered} />
+                            {!isProvider && (
+                              <button
+                                type="button"
+                                disabled={busyId === booking.id}
+                                onClick={async () => {
+                                  setBusyId(booking.id);
+                                  try { await onApproveAndPay(booking.id); }
+                                  finally { setBusyId(null); }
+                                }}
+                                className="mt-2 rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                              >
+                                {busyId === booking.id ? 'Opening Whop...' : 'Approve & Pay'}
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {!isTerminal ? (
                           <div className="flex flex-col items-end gap-2">
                             {isProvider && booking.status === 'pending' ? (
@@ -182,7 +213,7 @@ export function BookingsView({
                               </button>
                             ) : (
                               <span className="text-xs text-zinc-500">
-                                {booking.status === 'pending' ? 'Awaiting seller response' : 'Awaiting work delivery'}
+                                {booking.status === 'pending' ? 'Awaiting seller response' : booking.status === 'delivered' ? 'Awaiting your approval' : 'Awaiting work delivery'}
                               </span>
                             )}
                             {(isProvider && booking.status === 'pending' || !isProvider) && (
