@@ -345,7 +345,6 @@ function MarketplaceApp() {
     pendingSignupName.current = details.fullName;
     const credential = await createUserWithEmailAndPassword(auth, details.email, details.password);
     await updateProfile(credential.user, { displayName: details.fullName });
-    await setDoc(doc(db, 'users', credential.user.uid), { uid: credential.user.uid, email: credential.user.email ?? details.email, displayName: details.fullName, photoURL: credential.user.photoURL ?? '', onboardingCompleted: false, role: details.role, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     setFirstTimeOnboarding(details.role === 'seller');
     setActiveTab(details.role === 'seller' ? 'profile' : 'directory');
   };
