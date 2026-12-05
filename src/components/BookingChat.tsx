@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { collection, db, addDoc, onSnapshot, orderBy, query, serverTimestamp } from '../firebase';
+import { auth, collection, db, addDoc, onSnapshot, orderBy, query, serverTimestamp } from '../firebase';
 import type { ServiceBooking } from '../utils/marketplace';
 import { MessageCircle, Send, X } from 'lucide-react';
 
@@ -49,7 +49,7 @@ export function BookingChat({ booking, currentUserId, onClose }: BookingChatProp
     try {
       await addDoc(collection(db, 'conversations', booking.id, 'messages'), {
         senderId: currentUserId,
-        senderName: (await import('../firebase')).auth.currentUser?.displayName || 'Guildwork member',
+        senderName: auth.currentUser?.displayName || 'Guildwork member',
         text: text.slice(0, 2000),
         createdAt: serverTimestamp(),
       });
