@@ -10,6 +10,7 @@ export default async function handler(req: any, res: any) {
     if (!isWhopLiveConfigured()) return res.status(503).json({ error: 'Whop checkout is not configured.' });
 
     const body = req.body ?? {};
+    if (body.acceptedPolicies !== true) return res.status(400).json({ error: 'Accept the Terms of Service and Cancellation/Escrow Policy before paying.' });
     const providerId = String(body.providerId ?? '');
     const scheduledDate = String(body.scheduledDate ?? '');
     const timeSlot = String(body.timeSlot ?? '');
