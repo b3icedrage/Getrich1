@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { Readable } from 'node:stream';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
@@ -12,56 +13,34 @@ import {
   createWhopSubscriptionCheckout,
   isWhopLiveConfigured,
   performWhopMembershipAction,
-  verifyWhopWebhookSignature,
-  type WhopCheckoutSession,
 } from './server/whop';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const checkoutSessions = new Map<string, WhopCheckoutSession>();
-const webhookEventsLog: Array<{ id: string; type: string; receivedAt: string }> = [];
-
 async function startServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
-  // Webhook endpoint needs raw body before express.json()
-  app.post(
-    '/api/whop/webhooks',
-    express.raw({ type: 'application/json' }),
-    (req, res) => {
-      const secret = process.env.WHOP_WEBHOOK_SECRET?.trim() ?? '';
-      const rawBody = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
-      const webhookId = String(req.header('webhook-id') ?? '');
-      const webhookTimestamp = String(req.header('webhook-timestamp') ?? '');
-      const webhookSignature = String(req.header('webhook-signature') ?? '');
+  // Keep the signed webhook body raw and delegate to the same verified
+  // payment-processing handler used by the Vercel serverless route.
+  app.post('/api/whop/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const webhookRequest = Readable.from([rawBody]) as Readable & {
+      method?: string;
+      headers?: typeof req.headers;
+    };
+    webhookRequest.method = 'POST';
+    webhookRequest.headers = req.headers;
 
-      const verification = verifyWhopWebhookSignature(
-        rawBody,
-        { webhookId, webhookTimestamp, webhookSignature },
-        secret
-      );
-
-      if (!verification.valid) {
-        res.status(401).json({ error: verification.reason ?? 'Invalid webhook signature' });
-        return;
-      }
-
-      try {
-        const parsed = JSON.parse(rawBody) as { type?: string; data?: { id?: string } };
-        webhookEventsLog.unshift({
-          id: webhookId,
-          type: String(parsed.type ?? 'unknown'),
-          receivedAt: new Date().toISOString(),
-        });
-        if (webhookEventsLog.length > 25) webhookEventsLog.pop();
-        res.status(200).json({ received: true });
-      } catch {
-        res.status(400).json({ error: 'Malformed JSON payload' });
-      }
+    try {
+      const webhookHandler = (await import('./server/whop-routes/webhook')).default;
+      return await webhookHandler(webhookRequest, res);
+    } catch (error) {
+      console.error('Whop webhook route failed:', error);
+      return res.status(500).json({ error: 'Webhook processing failed.' });
     }
-  );
+  });
 
   app.use(express.json({ limit: '256kb' }));
 
@@ -115,7 +94,6 @@ async function startServer() {
         redirectUrl: appUrl,
       });
 
-      checkoutSessions.set(session.checkoutId, session);
       res.status(201).json(session);
     } catch (err) {
       res.status(500).json({
@@ -144,7 +122,6 @@ async function startServer() {
         redirectUrl: appUrl,
       });
 
-      checkoutSessions.set(session.checkoutId, session);
       res.status(201).json(session);
     } catch (err) {
       res.status(500).json({
