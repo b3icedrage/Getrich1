@@ -202,7 +202,7 @@ export function BookingsView({
                             )}
                           </div>
                         )}
-                        {isProvider && booking.paymentStatus === 'paid' && booking.payoutStatus !== 'paid' && (
+                        {isProvider && booking.status === 'completed' && booking.paymentStatus === 'paid' && !['settled', 'paid'].includes(String(booking.payoutStatus)) && (
                           <button
                             type="button"
                             disabled={busyId === booking.id}
