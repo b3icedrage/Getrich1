@@ -2,38 +2,46 @@
 
 :root {
   color-scheme: dark;
-  --guild-bg: #0B151A;
-  --guild-surface: #17262B;
-  --guild-surface-raised: #24343B;
-  --guild-card: #17262B;
-  --guild-card-hover: #1E3238;
-  --guild-border: #34464A;
-  --guild-border-strong: #476068;
-  --guild-text: #F4F8F7;
-  --guild-muted: #B2C4C0;
+  --guild-bg: #0B0F19;
+  --guild-surface: #151C2C;
+  --guild-surface-raised: #1C263A;
+  --guild-card: #151C2C;
+  --guild-card-hover: #1B2540;
+  --guild-border: rgb(255 255 255 / 10%);
+  --guild-border-strong: rgb(255 255 255 / 18%);
+  --guild-text: #F8FAFC;
+  --guild-muted: #94A3B8;
+  --guild-indigo: #4F46E5;
+  --guild-violet: #8B5CF6;
+  --guild-pink: #EC4899;
+  --guild-brand-gradient: linear-gradient(110deg, #4F46E5 0%, #8B5CF6 52%, #EC4899 100%);
+  --guild-brand-gradient-soft: linear-gradient(135deg, rgb(79 70 229 / 20%), rgb(236 72 153 / 12%));
   --guild-emerald: #10B981;
   --guild-emerald-bright: #34D399;
   --guild-emerald-border: rgb(16 185 129 / 30%);
   --guild-gold: #FBBF24;
-  --guild-trust-start: #0F292E;
-  --guild-trust-end: #131B2E;
-  --guild-trust-gradient: linear-gradient(145deg, #0F292E, #131B2E);
-  --guild-focus: #6EE7B7;
+  --guild-trust-start: #171D3B;
+  --guild-trust-end: #24172F;
+  --guild-trust-gradient: linear-gradient(145deg, #171D3B 0%, #24172F 100%);
+  --guild-focus: #818CF8;
 }
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-guild-950: #0B151A;
-  --color-guild-900: #17262B;
-  --color-guild-850: #1E3238;
-  --color-guild-800: #24343B;
-  --color-guild-700: #34464A;
-  --color-guild-600: #476068;
-  --color-guild-500: #829995;
-  --color-guild-400: #B2C4C0;
-  --color-guild-100: #E4ECE9;
+  --color-guild-950: #0B0F19;
+  --color-guild-900: #151C2C;
+  --color-guild-850: #1B2540;
+  --color-guild-800: #1C263A;
+  --color-guild-700: #334155;
+  --color-guild-600: #475569;
+  --color-guild-500: #64748B;
+  --color-guild-400: #94A3B8;
+  --color-guild-100: #F1F5F9;
+  --color-guild-indigo: #4F46E5;
+  --color-guild-violet: #8B5CF6;
+  --color-guild-pink: #EC4899;
   --color-emerald-400: #34D399;
   --color-emerald-500: #10B981;
   --color-gold-400: #FBBF24;
@@ -44,17 +52,29 @@
   body { min-width: 320px; margin: 0; background: var(--guild-bg); color: var(--guild-text); }
   h1, h2, h3, h4 { font-family: var(--font-display); }
   button, input, select, textarea { font: inherit; }
-  :focus-visible { outline: 2px solid var(--guild-emerald-bright); outline-offset: 3px; }
-  ::selection { background: rgb(16 185 129 / 28%); color: #F4F8F7; }
+  :focus-visible { outline: 2px solid var(--guild-focus); outline-offset: 3px; }
+  ::selection { background: rgb(99 102 241 / 32%); color: #F8FAFC; }
 }
 
-.oryveka-hero { background: linear-gradient(180deg, #0B151A 0%, #0D191E 100%); }
-.oryveka-trust-card { background: var(--guild-trust-gradient); border: 1px solid rgb(16 185 129 / 28%); }
+/* Brand gradients and reusable surfaces */
+.guild-gradient { background: var(--guild-brand-gradient); }
+.guild-gradient-text {
+  background: var(--guild-brand-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.guild-gradient-glow { box-shadow: 0 8px 28px rgb(99 102 241 / 22%), 0 3px 14px rgb(236 72 153 / 12%); }
+.guild-gradient-border {
+  border: 1px solid transparent;
+  background: linear-gradient(var(--guild-surface), var(--guild-surface)) padding-box, var(--guild-brand-gradient) border-box;
+}
+.oryveka-hero { background: linear-gradient(115deg, #171D3B 0%, #31205A 52%, #4A1D48 100%); }
+.oryveka-trust-card { background: var(--guild-trust-gradient); border: 1px solid rgb(139 92 246 / 25%); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
-
 
 /* Mobile marketplace utilities */
 .no-scrollbar {
