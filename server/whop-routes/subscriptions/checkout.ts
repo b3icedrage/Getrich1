@@ -65,6 +65,12 @@ export default async function handler(req: any, res: any) {
       return res.status(502).json({ error: 'Whop returned an incomplete checkout response.' });
     }
 
+    await db.collection('users').doc(user.uid).set({
+      pendingWhopCheckoutId: checkout.id,
+      pendingWhopTier: planId,
+      updatedAt: new Date(),
+    }, { merge: true });
+
     return res.status(201).json({
       checkoutId: checkout.id,
       checkoutUrl: checkout.purchase_url,
