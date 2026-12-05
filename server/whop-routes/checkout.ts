@@ -1,3 +1,4 @@
+import { FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import {
   createWhopBookingCheckout,
   isWhopLiveConfigured,
@@ -11,6 +12,7 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   try {
+    await verifyFirebaseRequest(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const providerId = typeof body.providerId === 'string' ? body.providerId.trim() : '';
     const providerName = typeof body.providerName === 'string' ? body.providerName.trim() : '';
@@ -28,6 +30,9 @@ export default async function handler(req: any, res: any) {
     if (!session.checkoutUrl) return res.status(502).json({ error: 'Whop did not return a hosted checkout URL.' });
     return res.status(201).json(session);
   } catch (err) {
+    if (err instanceof FirebaseRequestAuthError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     console.error('Whop booking checkout failed:', err);
     return res.status(502).json({ error: err instanceof Error ? err.message : 'Unable to create Whop checkout session' });
   }
