@@ -548,6 +548,20 @@ function MarketplaceApp() {
           handleFirestoreError(err, OperationType.UPDATE, `providers/${firebaseUser.uid}`);
         }
       }
+      try {
+        const token = await firebaseUser.getIdToken();
+        const payoutSetup = await fetch('/api/whop/create-subaccount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ country: 'KE' }),
+        });
+        if (!payoutSetup.ok) {
+          const detail = await payoutSetup.json().catch(() => ({})) as { error?: string };
+          console.warn('Provider profile saved; Whop payout onboarding remains available in Payout Settings:', detail.error);
+        }
+      } catch (payoutError) {
+        console.warn('Provider profile saved; Whop payout onboarding can be retried later.', payoutError);
+      }
       setFirstTimeOnboarding(false);
       return;
     }
