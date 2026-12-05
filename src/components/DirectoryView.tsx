@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Globe2, MapPinned, Sparkles } from 'lucide-react';
 import { MarketplaceHero } from './MarketplaceHero';
 import { TrustSidebar } from './TrustSidebar';
@@ -38,6 +38,14 @@ export function DirectoryView({
   onNavigateHome,
   onOpenServices,
 }: DirectoryViewProps) {
+  useEffect(() => {
+    if (pageMode === 'online' && filters.serviceMode !== 'online') {
+      onFiltersChange({ ...filters, serviceMode: 'online', location: '', userLat: undefined, userLng: undefined, category: 'All' });
+    } else if (pageMode === 'local' && filters.serviceMode !== 'physical') {
+      onFiltersChange({ ...filters, serviceMode: 'physical', category: 'All' });
+    }
+  }, [pageMode]);
+
   const handleFiltersChange = (next: DirectoryFilters) => {
     onFiltersChange(next);
     if (next.serviceMode === 'physical' && !Number.isFinite(next.userLat) && typeof navigator !== 'undefined' && navigator.geolocation) {
