@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from './server/firebase-admin.js';
 import {
   SUBSCRIPTION_PLANS,
   type WhopPlanId,
@@ -81,6 +82,7 @@ async function startServer() {
 
   app.post('/api/whop/checkout', async (req, res) => {
     try {
+      await verifyFirebaseRequest(req);
       const body = req.body as Record<string, unknown>;
       const providerId = typeof body.providerId === 'string' ? body.providerId.trim() : '';
       const providerName = typeof body.providerName === 'string' ? body.providerName.trim() : '';
@@ -118,7 +120,8 @@ async function startServer() {
       checkoutSessions.set(session.checkoutId, session);
       res.status(201).json(session);
     } catch (err) {
-      res.status(500).json({
+      const status = err instanceof FirebaseRequestAuthError ? err.statusCode : 500;
+      res.status(status).json({
         error: err instanceof Error ? err.message : 'Unable to create Whop checkout session',
       });
     }
@@ -132,10 +135,11 @@ async function startServer() {
 
   app.post('/api/whop/subscriptions/checkout', async (req, res) => {
     try {
+      const user = await verifyFirebaseRequest(req);
       const body = req.body as Record<string, unknown>;
       const planId: WhopPlanId =
-        body.planId === 'pro' || body.planId === 'studio' ? body.planId : 'starter';
-      const userId = typeof body.userId === 'string' && body.userId.trim() ? body.userId.trim() : 'guest';
+        body.planId === 'pro' || body.planId === 'studio' || body.planId === 'starter' ? body.planId : 'starter';
+      const userId = user.uid;
 
       const appUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.get('host')}`;
       const session = await createWhopSubscriptionCheckout({
@@ -147,7 +151,8 @@ async function startServer() {
       checkoutSessions.set(session.checkoutId, session);
       res.status(201).json(session);
     } catch (err) {
-      res.status(500).json({
+      const status = err instanceof FirebaseRequestAuthError ? err.statusCode : 500;
+      res.status(status).json({
         error: err instanceof Error ? err.message : 'Unable to initialize subscription checkout',
       });
     }
@@ -155,6 +160,7 @@ async function startServer() {
 
   app.post('/api/whop/subscriptions/:membershipId/action', async (req, res) => {
     try {
+      const user = await verifyFirebaseRequest(req);
       const membershipId = req.params.membershipId?.trim();
       const action = (req.body as { action?: unknown })?.action;
       if (!membershipId || (action !== 'cancel' && action !== 'pause' && action !== 'resume')) {
@@ -162,6 +168,11 @@ async function startServer() {
         return;
       }
 
+      const subscription = await adminDb().collection('subscriptions').doc(user.uid).get();
+      if (!subscription.exists || subscription.data()?.whopMembershipId !== membershipId) {
+        res.status(403).json({ error: 'This membership does not belong to your account.' });
+        return;
+      }
       const result = await performWhopMembershipAction(membershipId, action);
       res.json({
         membershipId,
@@ -169,7 +180,8 @@ async function startServer() {
         syncedWithWhopApi: result.syncedWithWhopApi,
       });
     } catch (err) {
-      res.status(500).json({
+      const status = err instanceof FirebaseRequestAuthError ? err.statusCode : 500;
+      res.status(status).json({
         error: err instanceof Error ? err.message : 'Failed to update subscription',
       });
     }
