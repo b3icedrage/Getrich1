@@ -872,6 +872,8 @@ function MarketplaceApp() {
         hasProfile={Boolean(currentUserProfile)}
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
+        searchQuery={filters.query}
+        onSearchChange={(query) => setFilters((prev) => ({ ...prev, query }))}
         onOpenSignIn={() => setSignInModalOpen(true)}
         onOpenAccount={() => setAccountDrawerOpen(true)}
       />
