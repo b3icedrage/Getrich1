@@ -9,20 +9,17 @@ interface SignInModalProps {
   onGoogleSignIn: (role: AccountRole) => Promise<void>;
   onEmailSignUp: (details: { fullName: string; email: string; password: string; role: AccountRole }) => Promise<void>;
   onEmailSignIn: (details: { email: string; password: string }) => Promise<void>;
-  onDemoSignIn: (fullName: string, role: AccountRole) => void;
 }
 
 export function SignInModal({
   isOpen,
   onClose,
   onGoogleSignIn,
-  onDemoSignIn,
   onEmailSignUp,
   onEmailSignIn,
 }: SignInModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [demoName, setDemoName] = useState('');
   const [role, setRole] = useState<AccountRole>('buyer');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -43,17 +40,6 @@ export function SignInModal({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = demoName.trim();
-    if (cleaned.length < 2) {
-      setError('Enter your name (at least 2 characters) to register a preview account.');
-      return;
-    }
-    onDemoSignIn(cleaned, role);
-    onClose();
   };
 
   return (
@@ -114,37 +100,6 @@ export function SignInModal({
           <span>{loading ? 'Connecting to Google...' : 'Continue with Google'}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
-
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-zinc-200" />
-          <span className="text-xs text-zinc-500">or try preview</span>
-          <div className="h-px flex-1 bg-zinc-200" />
-        </div>
-
-        <form onSubmit={handleDemoSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="preview-account-name"
-              className="block text-xs font-medium text-zinc-700 mb-1.5"
-            >
-              Full Name
-            </label>
-            <input
-              id="preview-account-name"
-              type="text"
-              value={demoName}
-              onChange={(e) => setDemoName(e.target.value)}
-              placeholder="e.g., Jordan Taylor"
-              className="w-full px-3.5 py-2.5 text-sm text-zinc-950 bg-white border border-zinc-300 rounded-lg focus:border-blue-700 focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full px-4 py-2.5 text-sm font-medium text-zinc-900 bg-zinc-100 border border-zinc-200 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
-          >
-            Register Preview Account &amp; Create Profile
-          </button>
-        </form>
 
         <div className="mt-6 pt-4 border-t border-zinc-100 flex items-start gap-2.5 text-xs text-zinc-500">
           <ShieldCheck className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
