@@ -13,7 +13,7 @@ interface EscrowCheckoutModalProps {
   onConfirm: () => Promise<void>;
 }
 
-export function EscrowCheckoutModal({ open, amountCents, serviceLabel, busy = false, onClose, onConfirm }: EscrowCheckoutModalProps) {
+export function EscrowCheckoutModal({ open, amountCents, serviceTotalCents, platformFeeCents, serviceLabel, busy = false, onClose, onConfirm }: EscrowCheckoutModalProps) {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   if (!open) return null;
