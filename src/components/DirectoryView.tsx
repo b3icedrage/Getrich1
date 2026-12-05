@@ -97,6 +97,34 @@ export function DirectoryView({
         </div>
       </section>
 
+      <section aria-labelledby="popular-categories-heading" className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-8">
+        <div className="mb-6 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Explore what you need</p>
+            <h2 id="popular-categories-heading" className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Popular categories</h2>
+          </div>
+          <button type="button" onClick={() => setCategory('All')} className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">View all →</button>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <button type="button" onClick={() => setCategory('Design & Brand')} className="group overflow-hidden rounded-2xl border border-guild-700 bg-guild-900 text-left transition-all hover:-translate-y-1 hover:border-emerald-400/40">
+            <div className="relative aspect-[16/10] overflow-hidden"><img src="https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=700&q=80" alt="Creative design workspace" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#0B151A]/70 to-transparent" /></div>
+            <span className="block px-3 py-3 text-sm font-semibold text-white">Design & Creative</span>
+          </button>
+          <button type="button" onClick={() => setCategory('Home & Trades')} className="group overflow-hidden rounded-2xl border border-guild-700 bg-guild-900 text-left transition-all hover:-translate-y-1 hover:border-emerald-400/40">
+            <div className="relative aspect-[16/10] overflow-hidden"><img src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=700&q=80" alt="Home electrical installation" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#0B151A]/70 to-transparent" /></div>
+            <span className="block px-3 py-3 text-sm font-semibold text-white">Home Services</span>
+          </button>
+          <button type="button" onClick={() => setCategory('Engineering & Web')} className="group overflow-hidden rounded-2xl border border-guild-700 bg-guild-900 text-left transition-all hover:-translate-y-1 hover:border-emerald-400/40">
+            <div className="relative aspect-[16/10] overflow-hidden"><img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=700&q=80" alt="Developer working at a computer" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#0B151A]/70 to-transparent" /></div>
+            <span className="block px-3 py-3 text-sm font-semibold text-white">Technology</span>
+          </button>
+          <button type="button" onClick={() => setCategory('Operations & Finance')} className="group overflow-hidden rounded-2xl border border-guild-700 bg-guild-900 text-left transition-all hover:-translate-y-1 hover:border-emerald-400/40">
+            <div className="relative aspect-[16/10] overflow-hidden"><img src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=700&q=80" alt="Professional home cleaning" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#0B151A]/70 to-transparent" /></div>
+            <span className="block px-3 py-3 text-sm font-semibold text-white">Cleaning & Support</span>
+          </button>
+        </div>
+      </section>
+
       <section id="directory-catalog" aria-labelledby="directory-heading" className="mx-auto max-w-[1240px] scroll-mt-24 px-5 sm:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
