@@ -1,11 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Compass, ShieldCheck, Star } from 'lucide-react';
+import { CheckCircle2, Compass, ShieldCheck, Star, BadgeCheck, LockKeyhole, Award } from 'lucide-react';
 import type { ReviewFeedItem } from './ReviewsHomeView';
-import {
-  type DirectoryFilters,
-  type ProviderProfile,
-  type ServiceCategory,
-} from '../utils/marketplace';
+import { MobileSearchCard } from './MobileSearchCard';
+import { type DirectoryFilters, type ProviderProfile, type ServiceCategory } from '../utils/marketplace';
 
 interface DiscoveryFeedProps {
   providers: ProviderProfile[];
@@ -18,11 +15,12 @@ interface DiscoveryFeedProps {
 
 const categoryChips: { label: string; value: 'All' | ServiceCategory }[] = [
   { label: 'All', value: 'All' },
+  { label: 'Web & Tech', value: 'Engineering & Web' },
   { label: 'Design', value: 'Design & Brand' },
-  { label: 'Development', value: 'Engineering & Web' },
-  { label: 'Marketing', value: 'Operations & Finance' },
-  { label: 'Consulting', value: 'Coaching & Wellness' },
-  { label: 'Local Services', value: 'Home & Trades' },
+  { label: 'Home Repairs', value: 'Home & Trades' },
+  { label: 'Cleaning', value: 'Home & Trades' },
+  { label: 'Tutoring', value: 'Coaching & Wellness' },
+  { label: 'Errands', value: 'Operations & Finance' },
 ];
 
 const tierClass = {
@@ -32,13 +30,11 @@ const tierClass = {
 };
 
 function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'O';
+  return name.trim().split(/\\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'G';
 }
 
 function bestReview(provider: ProviderProfile, reviews: ReviewFeedItem[]) {
-  return reviews
-    .filter((review) => review.providerName.toLowerCase() === provider.fullName.toLowerCase())
-    .sort((a, b) => b.rating - a.rating)[0];
+  return reviews.filter((review) => review.providerName.toLowerCase() === provider.fullName.toLowerCase()).sort((a, b) => b.rating - a.rating)[0];
 }
 
 export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, onFiltersChange, onSelectProvider }: DiscoveryFeedProps) {
@@ -51,70 +47,102 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="sticky top-14 z-30 border-b border-slate-200 bg-white/95 backdrop-blur md:top-16">
-        <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6">
-          <div className="flex rounded-full bg-slate-100 p-1 md:hidden">
-            <button onClick={() => setMode('online')} className={`flex-1 rounded-full py-2 text-sm font-semibold ${filters.serviceMode !== 'physical' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Online</button>
-            <button onClick={() => setMode('physical')} className={`flex-1 rounded-full py-2 text-sm font-semibold ${filters.serviceMode === 'physical' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Local</button>
+    <div className="min-h-screen bg-[#0B111E] text-slate-50 md:bg-slate-50 md:text-slate-900">
+      <section className="oryveka-hero px-4 pb-5 pt-7 text-center md:hidden">
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">Guildwork marketplace</p>
+        <h1 className="mx-auto max-w-sm text-2xl font-bold leading-tight text-slate-50">Hire Trusted Talent, Online or at Your Doorstep</h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-5 text-slate-400">Find skilled professionals for digital projects and everyday tasks. Compare real reviews and book with confidence.</p>
+        <div className="mt-5">
+          <MobileSearchCard
+            query={filters.query}
+            location={filters.location ?? ''}
+            serviceMode={filters.serviceMode}
+            onQueryChange={(query) => onFiltersChange({ ...filters, query })}
+            onLocationChange={(location) => onFiltersChange({ ...filters, location })}
+            onServiceModeChange={setMode}
+            onSubmit={() => onFiltersChange({ ...filters, serviceMode: filters.serviceMode === 'all' ? 'online' : filters.serviceMode })}
+          />
+        </div>
+      </section>
+
+      <div className="sticky top-[57px] z-30 border-b border-slate-800 bg-[#0B111E]/95 backdrop-blur md:top-16 md:border-slate-200 md:bg-white/95">
+        <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 md:pt-3">
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-slate-800 bg-[#131B2E] p-1 md:hidden">
+            <button type="button" onClick={() => setMode('online')} aria-pressed={filters.serviceMode !== 'physical'} className={`rounded-full px-2 py-2 text-xs font-semibold transition ${filters.serviceMode !== 'physical' ? 'bg-emerald-500 text-slate-950 shadow-sm' : 'text-slate-400'}`}>Digital &amp; Remote</button>
+            <button type="button" onClick={() => setMode('physical')} aria-pressed={filters.serviceMode === 'physical'} className={`rounded-full px-2 py-2 text-xs font-semibold transition ${filters.serviceMode === 'physical' ? 'bg-emerald-500 text-slate-950 shadow-sm' : 'text-slate-400'}`}>In-Person &amp; Local</button>
           </div>
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-3 md:mt-0">
+          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto pb-3 md:mx-0 md:mt-0">
             {categoryChips.map((chip) => (
-              <button key={chip.value} onClick={() => onFiltersChange({ ...filters, category: chip.value })} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${filters.category === chip.value ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>{chip.label}</button>
+              <button key={chip.label} type="button" onClick={() => onFiltersChange({ ...filters, category: chip.value })} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-colors md:px-4 ${filters.category === chip.value ? 'border-emerald-500 bg-emerald-500 text-slate-950 md:border-indigo-600 md:bg-indigo-600 md:text-white' : 'border-slate-700 bg-[#131B2E] text-slate-300 hover:border-emerald-500/60 md:border-slate-200 md:bg-white md:text-slate-600 md:hover:border-slate-300'}`}>{chip.label}</button>
             ))}
           </div>
         </div>
       </div>
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-8">
+        <div className="mb-6 hidden flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:flex">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Reviews-first discovery</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Find work worth trusting.</h1>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Find work worth trusting.</h2>
             <p className="mt-1 text-sm text-slate-500">Explore providers, backed by real customer feedback.</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="Guildwork payment guarantee" className="mb-5 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-[#0D2927] to-[#131B2E] p-4 shadow-lg shadow-black/10 md:mb-6 md:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white">Guildwork Guarantee: Safe Payments (Powered by Whop)</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-300">Payments are processed and verified through Whop. Review the work and approve delivery before payment is collected.</p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
+            <div className="flex flex-col items-center gap-1 text-center"><BadgeCheck className="h-4 w-4 text-emerald-300" /><span className="text-[10px] font-semibold leading-4 text-slate-200">Identity Verified</span></div>
+            <div className="flex flex-col items-center gap-1 text-center"><LockKeyhole className="h-4 w-4 text-emerald-300" /><span className="text-[10px] font-semibold leading-4 text-slate-200">Secure Payments</span></div>
+            <div className="flex flex-col items-center gap-1 text-center"><Award className="h-4 w-4 text-emerald-300" /><span className="text-[10px] font-semibold leading-4 text-slate-200">Expert Vetted</span></div>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
           {filteredProviders.map((provider) => {
             const review = bestReview(provider, reviews);
             const tier = provider.whopPlanTier ?? 'starter';
             return (
-              <button key={provider.id} type="button" onClick={() => onSelectProvider(provider)} className="group overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <div className="min-h-[104px] bg-slate-800 p-4 text-white">
+              <button key={provider.id} type="button" onClick={() => onSelectProvider(provider)} className="group overflow-hidden rounded-2xl border border-slate-800 bg-[#131B2E] text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-500/40 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 md:rounded-xl md:border-slate-200 md:bg-white md:hover:border-slate-200 md:hover:shadow-md md:focus:ring-indigo-500">
+                <div className="min-h-[104px] bg-slate-900 p-4 text-white md:bg-slate-800">
                   <p className="text-sm leading-relaxed text-slate-100">{review ? `“${review.comment}”` : '“A client review will appear here once this provider has received verified feedback.”'}</p>
-                  {review && <p className="mt-2 text-[11px] font-medium text-slate-300">— {review.reviewerName}</p>}
+                  {review && <p className="mt-2 text-[11px] font-medium text-slate-400 md:text-slate-300">— {review.reviewerName}</p>}
                 </div>
                 <div className="flex items-center gap-3 px-4 pb-2 pt-4">
-                  {provider.avatarUrl ? <img src={provider.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover md:h-14 md:w-14" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-600 md:h-14 md:w-14">{initials(provider.fullName)}</span>}
+                  {provider.avatarUrl ? <img src={provider.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover md:h-14 md:w-14" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-sm font-bold text-emerald-300 md:bg-slate-100 md:text-slate-600 md:h-14 md:w-14">{initials(provider.fullName)}</span>}
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-bold text-slate-950">{provider.fullName}</span>
-                      {provider.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><CheckCircle2 className="h-3 w-3" />Verified</span>}
+                      <span className="truncate text-sm font-bold text-white md:text-slate-950">{provider.fullName}</span>
+                      {provider.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 md:bg-emerald-50 md:text-emerald-700"><CheckCircle2 className="h-3 w-3" />Verified</span>}
                     </span>
                     <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tierClass[tier]}`}>{tier}</span>
-                    <span className="mt-1 block truncate text-xs text-slate-500">{provider.headline}</span>
+                    <span className="mt-1 block truncate text-xs text-slate-400 md:text-slate-500">{provider.headline}</span>
                   </span>
                 </div>
                 <div className="px-4 py-2">
-                  <div className="flex items-center gap-1 text-xs"><span className="flex text-amber-500">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(provider.rating) ? 'fill-current' : ''}`} />)}</span><span className="ml-1 font-semibold text-slate-800">{provider.rating.toFixed(1)}</span><span className="text-slate-400">({provider.ratingCount ?? provider.completedBookings} reviews)</span><span className="ml-auto text-right text-xs font-semibold text-slate-900">Starting ${provider.hourlyRate}</span></div>
-                  <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-900">{provider.headline}</p>
-                  <p className="mt-1 text-xs text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
+                  <div className="flex items-center gap-1 text-xs"><span className="flex text-amber-500">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`h-3.5 w-3.5 ${i < Math.round(provider.rating) ? 'fill-current' : ''}`} />)}</span><span className="ml-1 font-semibold text-slate-100 md:text-slate-800">{provider.rating.toFixed(1)}</span><span className="text-slate-500">({provider.ratingCount ?? provider.completedBookings} reviews)</span><span className="ml-auto text-right text-xs font-semibold text-white md:text-slate-900">Starting ${provider.hourlyRate}</span></div>
+                  <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-100 md:text-slate-900">{provider.headline}</p>
+                  <p className="mt-1 text-xs text-slate-400 md:text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
                 </div>
-                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700"><ShieldCheck className="h-4 w-4" />Whop Checkout Available</span></div>
+                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-400" />Whop Checkout Available</span></div>
               </button>
             );
           })}
         </div>
         {filteredProviders.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+          <div className="rounded-xl border border-dashed border-slate-700 bg-[#131B2E] px-6 py-16 text-center md:border-slate-300 md:bg-white">
             <Compass className="mx-auto h-8 w-8 text-slate-400" />
-            <h2 className="mt-3 text-base font-semibold">No matching providers yet</h2>
-            <p className="mt-1 text-sm text-slate-500">Try another category or search term.</p>
-            <button onClick={() => onFiltersChange({ ...filters, query: '', category: 'All', serviceMode: 'all' })} className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Clear filters</button>
+            <h2 className="mt-3 text-base font-semibold text-slate-100 md:text-slate-900">No matching providers yet</h2>
+            <p className="mt-1 text-sm text-slate-400 md:text-slate-500">Try another category or search term.</p>
+            <button type="button" onClick={() => onFiltersChange({ ...filters, query: '', location: '', category: 'All', serviceMode: 'all' })} className="mt-4 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 md:bg-indigo-600 md:text-white md:hover:bg-indigo-700">Clear filters</button>
           </div>
         )}
-        <p className="mt-8 text-center text-xs text-slate-400">{providers.filter((provider) => provider.isActive).length} active providers · Reviews shown only when real review records exist</p>
+        <p className="mt-8 text-center text-xs text-slate-500">{providers.filter((provider) => provider.isActive).length} active providers · Reviews shown only when real review records exist</p>
       </main>
     </div>
   );
