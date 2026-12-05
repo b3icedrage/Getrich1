@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, CalendarDays, Compass, Home, Menu, MessageCircle, Sparkles, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, Compass, Home, Bell, Sparkles, UserRound } from 'lucide-react';
 
 export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
 
@@ -19,7 +19,7 @@ export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, unreadNo
     { id: 'home' as ActiveTab, label: 'Home', Icon: Home },
     { id: 'directory' as ActiveTab, label: 'Explore', Icon: Compass },
     { id: 'bookings' as ActiveTab, label: 'Bookings', Icon: CalendarDays },
-    { id: 'notifications' as ActiveTab, label: 'Inbox', Icon: MessageCircle },
+    { id: 'notifications' as ActiveTab, label: 'Activity', Icon: Bell },
     { id: 'profile' as ActiveTab, label: 'Profile', Icon: UserRound },
   ];
 
