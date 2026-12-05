@@ -49,7 +49,7 @@ export function BookingChat({ booking, currentUserId, onClose }: BookingChatProp
     try {
       await addDoc(collection(db, 'conversations', booking.id, 'messages'), {
         senderId: currentUserId,
-        senderName: auth.currentUser?.displayName || 'Guildwork member',
+        senderName: (auth.currentUser?.displayName || 'Guildwork member').slice(0, 80),
         text: text.slice(0, 2000),
         createdAt: serverTimestamp(),
       });
