@@ -297,7 +297,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly(['id', 'recipientId', 'bookingId', 'type', 'title', 'message', 'read', 'createdAt'])
         && incoming().recipientId is string
         && incoming().bookingId is string
-        && incoming().type in ['booking_request', 'booking_accepted', 'work_delivered', 'payment_received', 'payout_sent']
+        && incoming().type in ['booking_request', 'booking_accepted', 'work_delivered', 'payment_received', 'payout_sent', 'message']
         && incoming().title is string && incoming().title.size() <= 100
         && incoming().message is string && incoming().message.size() <= 300
         && incoming().read == false
@@ -311,6 +311,13 @@ service cloud.firestore {
           (incoming().type in ['booking_accepted', 'work_delivered']
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().recipientId)
+          ||
+          (incoming().type == 'message'
+            && (get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == request.auth.uid
+              || get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid)
+            && incoming().recipientId != request.auth.uid
+            && (incoming().recipientId == get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId
+              || incoming().recipientId == get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId))
         );
       allow update: if isVerifiedUser()
         && resource.data.recipientId == request.auth.uid
