@@ -1,14 +1,15 @@
 import React from 'react';
-import { Bell, CalendarDays, Compass, CreditCard, Home, Sparkles } from 'lucide-react';
+import { Bell, CalendarDays, Compass, CreditCard, Home, Sparkles, ShieldCheck } from 'lucide-react';
 import { MobileHeader } from './MobileHeader';
 
-export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions' | 'legal';
+export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions' | 'legal' | 'admin';
 
 interface HeaderProps {
   activeTab: ActiveTab;
   onNavigate: (tab: ActiveTab) => void;
   isSignedIn: boolean;
   hasProfile: boolean;
+  isAdmin?: boolean;
   unreadNotifications?: number;
   userName?: string | null;
   searchQuery: string;
@@ -17,12 +18,13 @@ interface HeaderProps {
   onOpenAccount: () => void;
 }
 
-export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, unreadNotifications = 0, userName, searchQuery, onSearchChange, onOpenSignIn, onOpenAccount }: HeaderProps) {
+export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, isAdmin = false, unreadNotifications = 0, userName, searchQuery, onSearchChange, onOpenSignIn, onOpenAccount }: HeaderProps) {
   const navItems = [
     { id: 'home' as ActiveTab, label: 'Home', Icon: Home },
     { id: 'directory' as ActiveTab, label: 'Explore', Icon: Compass },
     { id: 'bookings' as ActiveTab, label: 'Bookings', Icon: CalendarDays },
     { id: 'subscriptions' as ActiveTab, label: 'Plans', Icon: CreditCard },
+    ...(isAdmin ? [{ id: 'admin' as ActiveTab, label: 'Admin', Icon: ShieldCheck }] : []),
   ];
 
   return (
