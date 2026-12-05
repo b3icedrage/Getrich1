@@ -28,8 +28,10 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type ActiveTab } from './components/Header';
 import { SignInModal } from './components/SignInModal';
-import { DirectoryView } from './components/DirectoryView';
-import { ReviewsHomeView, type ReviewFeedItem } from './components/ReviewsHomeView';
+import { type ReviewFeedItem } from './components/ReviewsHomeView';
+import { DiscoveryFeed } from './components/DiscoveryFeed';
+import { ProviderDashboard } from './components/ProviderDashboard';
+import { AccountDrawer } from './components/AccountDrawer';
 import { ProfileOnboardingView } from './components/ProfileOnboardingView';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
@@ -75,6 +77,8 @@ function MarketplaceApp() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [previewUser, setPreviewUser] = useState<PreviewUser | null>(null);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const [firestoreProviders, setFirestoreProviders] = useState<ProviderProfile[]>([]);
   const [previewProviders, setPreviewProviders] = useState<ProviderProfile[]>([]);
@@ -147,6 +151,7 @@ function MarketplaceApp() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
+      if (!user) setIsAdmin(false);
 
       if (user) {
         setPreviewUser(null);
@@ -165,10 +170,12 @@ function MarketplaceApp() {
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
+            setIsAdmin(false);
             if (pendingSignupRole.current === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
             else { setFirstTimeOnboarding(false); setActiveTab('home'); }
           } else {
-            const data = snap.data() as { onboardingCompleted?: boolean; role?: string };
+            const data = snap.data() as { onboardingCompleted?: boolean; role?: string; isAdmin?: boolean };
+            setIsAdmin(data.isAdmin === true);
             if (!data.onboardingCompleted && data.role === 'seller') {
               setFirstTimeOnboarding(true);
               setActiveTab('profile');
@@ -453,6 +460,8 @@ function MarketplaceApp() {
       await signOut(auth);
     }
     setPreviewUser(null);
+    setIsAdmin(false);
+    setAccountDrawerOpen(false);
     setFirstTimeOnboarding(false);
     setSubscription(DEFAULT_SUBSCRIPTION);
     setActiveTab('home');
@@ -864,24 +873,18 @@ function MarketplaceApp() {
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
         onOpenSignIn={() => setSignInModalOpen(true)}
-        onSignOut={handleSignOut}
+        onOpenAccount={() => setAccountDrawerOpen(true)}
       />
 
       <main className="flex-1 pb-16 md:pb-0">
-        {activeTab === 'home' && <ReviewsHomeView reviews={reviews} onExplore={() => handleNavigate('directory')} />}
-
-        {(activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
-          <DirectoryView
+        {(activeTab === 'home' || activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
+          <DiscoveryFeed
             providers={allProviders}
             filteredProviders={filteredProviders}
+            reviews={reviews}
             filters={filters}
             onFiltersChange={setFilters}
-            onUserLocationDetected={(lat, lng) => setFilters((prev) => ({ ...prev, userLat: lat, userLng: lng, location: '' }))}
-            onSelectProvider={(p) => setSelectedProvider(p)}
-            onBecomePro={() => handleNavigate('profile')}
-            pageMode={activeTab === 'onlineServices' ? 'online' : activeTab === 'localServices' ? 'local' : 'home'}
-            onNavigateHome={() => handleNavigate('directory')}
-            onOpenServices={handleOpenServices}
+            onSelectProvider={(provider) => setSelectedProvider(provider)}
           />
         )}
 
@@ -920,7 +923,15 @@ function MarketplaceApp() {
         )}
 
         {activeTab === 'payouts' && (
-          <SellerPayoutsView user={firebaseUser} />
+          <ProviderDashboard
+            user={firebaseUser}
+            bookings={bookings}
+            currentUserId={activeUserId}
+            planId={subscription.planId}
+            onMarkDelivered={handleSellerDelivered}
+            onRetryPayout={handleRetryPayout}
+            onUpgrade={() => handleNavigate('subscriptions')}
+          />
         )}
 
         {activeTab === 'subscriptions' && (
@@ -961,6 +972,22 @@ function MarketplaceApp() {
           </div>
         </div>
       </footer>
+
+      <AccountDrawer
+        open={accountDrawerOpen}
+        user={firebaseUser}
+        displayName={activeUserName}
+        planId={subscription.planId}
+        isAdmin={isAdmin}
+        onClose={() => setAccountDrawerOpen(false)}
+        onNavigate={(route) => {
+          if (route === 'legal') { window.location.assign('/terms'); return; }
+          if (route === 'admin') { window.location.assign('/admin'); return; }
+          handleNavigate(route);
+        }}
+        onSendVerification={handleSendVerificationEmail}
+        onSignOut={handleSignOut}
+      />
 
       <SignInModal
         isOpen={signInModalOpen}
