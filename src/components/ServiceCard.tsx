@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, BadgeCheck, MapPin, Star } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, MapPin, Star, Clock3 } from 'lucide-react';
 import type { ProviderProfile } from '../utils/marketplace';
 import { formatServiceModeLabel } from '../utils/marketplace';
 
@@ -32,6 +32,7 @@ export function ServiceCard({ provider, onSelect }: ServiceCardProps) {
           </div>
           <p className="mt-1 line-clamp-2 text-xs font-medium leading-5 text-guild-100/75">{provider.headline}</p>
           <p className="mt-1 flex items-center gap-1 text-[11px] text-guild-400"><MapPin className="h-3 w-3 shrink-0 text-indigo-300" />{provider.location}</p>
+          {typeof provider.averageResponseHours === "number" && <p className="mt-1 flex items-center gap-1 text-[10px] text-guild-500"><Clock3 className="h-3 w-3 text-indigo-300"/>Usually replies in {provider.averageResponseHours < 1 ? "under an hour" : `${Math.round(provider.averageResponseHours)}h`}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             {provider.ratingCount && provider.ratingCount > 0 ? (
               <span className="inline-flex items-center gap-1 font-bold text-white"><Star className="h-3.5 w-3.5 fill-gold-400 text-gold-400" />{provider.rating.toFixed(1)} <span className="font-normal text-guild-500">({provider.ratingCount})</span></span>
