@@ -959,6 +959,10 @@ function MarketplaceApp() {
           <SubscriptionsView
             subscription={subscription}
             whopLiveConfigured={whopLiveConfigured}
+            getAuthToken={async () => {
+              if (!firebaseUser) throw new Error('Sign in before making a payment.');
+              return firebaseUser.getIdToken();
+            }}
             onActivatePlan={handleActivatePlan}
             onUpdateMembershipStatus={handleUpdateMembershipStatus}
           />
