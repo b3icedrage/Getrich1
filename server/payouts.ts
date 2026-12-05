@@ -14,7 +14,20 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     booking = snap.data();
     if (booking?.paymentStatus !== 'paid') throw new Error('Buyer payment is not verified.');
     if (booking?.payoutStatus === 'paid') return 'paid';
-    if (booking?.payoutStatus === 'processing') return 'processing';
+    if (booking?.payoutStatus === 'processing') {
+      const updatedAt = booking.updatedAt;
+      const processingStartedAt =
+        updatedAt && typeof updatedAt.toDate === 'function'
+          ? updatedAt.toDate().getTime()
+          : updatedAt instanceof Date
+            ? updatedAt.getTime()
+            : Number.NaN;
+      // Recover safely if a serverless invocation died after claiming the payout.
+      // The Whop transfer uses a stable idempotence key, so retrying cannot pay twice.
+      if (Number.isFinite(processingStartedAt) && Date.now() - processingStartedAt < 10 * 60 * 1000) {
+        return 'processing';
+      }
+    }
     tx.update(bookingRef, { payoutStatus: 'processing', updatedAt: new Date() });
     return 'claimed';
   });

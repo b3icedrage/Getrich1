@@ -3,6 +3,10 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 
+const MARKETPLACE_DATABASE_ID =
+  process.env.FIREBASE_DATABASE_ID?.trim() ||
+  'ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72';
+
 function getAdminApp() {
   const existing = getApps()[0];
   if (existing) return existing;
@@ -24,11 +28,12 @@ function getAdminApp() {
   });
 }
 
+/** Main marketplace records live in the configured named Firestore database. */
 export function adminDb() {
-  const app = getAdminApp();
-  return getFirestore(app);
+  return getFirestore(getAdminApp(), MARKETPLACE_DATABASE_ID);
 }
 
+/** Storage Rules can consult only the default database for authorization mirrors. */
 export function adminDefaultDb() {
   return getFirestore(getAdminApp());
 }
