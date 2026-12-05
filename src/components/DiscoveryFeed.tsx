@@ -1,8 +1,7 @@
 import React from 'react';
-import { Bell, CheckCircle2, ChevronDown, Compass, Search, ShieldCheck, Star } from 'lucide-react';
+import { CheckCircle2, Compass, Search, ShieldCheck, Star } from 'lucide-react';
 import type { ReviewFeedItem } from './ReviewsHomeView';
 import {
-  SERVICE_CATEGORIES,
   type DirectoryFilters,
   type ProviderProfile,
   type ServiceCategory,
@@ -97,7 +96,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                       <span className="truncate text-sm font-bold text-slate-950">{provider.fullName}</span>
                       {provider.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><CheckCircle2 className="h-3 w-3" />Verified</span>}
                     </span>
-                    <span className="mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tierClass[tier]}">{tier}</span>
+                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tierClass[tier]}`}>{tier}</span>
                     <span className="mt-1 block truncate text-xs text-slate-500">{provider.headline}</span>
                   </span>
                 </div>
@@ -106,7 +105,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-900">{provider.headline}</p>
                   <p className="mt-1 text-xs text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
                 </div>
-                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"><ShieldCheck className="h-4 w-4" />Escrow Protected</span></div>
+                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"><ShieldCheck className="h-4 w-4" />Whop Checkout Available</span></div>
               </button>
             );
           })}
