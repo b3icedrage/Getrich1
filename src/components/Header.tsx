@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bell, CalendarDays, Compass, CreditCard, Home, Sparkles, UserRound } from 'lucide-react';
 
-export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
+export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions' | 'legal';
 
 interface HeaderProps {
   activeTab: ActiveTab;
