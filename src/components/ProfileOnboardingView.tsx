@@ -14,6 +14,9 @@ interface ProfileOnboardingViewProps {
   defaultFullName: string;
   activePlanId: WhopPlanId;
   isFirstTimePrompt: boolean;
+  emailVerified: boolean;
+  onSendVerificationEmail: () => Promise<void>;
+  onRefreshEmailVerification: () => Promise<void>;
   onSaveProfile: (profileData: {
     fullName: string;
     headline: string;
@@ -44,6 +47,9 @@ export function ProfileOnboardingView({
   defaultFullName,
   activePlanId,
   isFirstTimePrompt,
+  emailVerified,
+  onSendVerificationEmail,
+  onRefreshEmailVerification,
   onSaveProfile,
   onSkipToDirectory,
 }: ProfileOnboardingViewProps) {
@@ -73,6 +79,41 @@ export function ProfileOnboardingView({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [verificationSending, setVerificationSending] = useState(false);
+  const [verificationChecking, setVerificationChecking] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState('');
+  const [locallyVerified, setLocallyVerified] = useState(emailVerified);
+
+  React.useEffect(() => {
+    setLocallyVerified(emailVerified);
+  }, [emailVerified]);
+
+  const handleSendVerification = async () => {
+    setVerificationSending(true);
+    setVerificationMessage('');
+    try {
+      await onSendVerificationEmail();
+      setVerificationMessage('Verification email sent. Check your inbox and spam folder, then tap the link in the email.');
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : 'Unable to send the verification email. Please try again.');
+    } finally {
+      setVerificationSending(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    setVerificationChecking(true);
+    setVerificationMessage('');
+    try {
+      await onRefreshEmailVerification();
+      setLocallyVerified(true);
+      setVerificationMessage('Email verified! You can now publish your professional profile.');
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : 'Email verification has not been detected yet.');
+    } finally {
+      setVerificationChecking(false);
+    }
+  };
 
   const addSkill = (raw: string) => {
     const cleaned = raw.trim();
@@ -191,6 +232,34 @@ export function ProfileOnboardingView({
           className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
         >
           {errors.form}
+        </div>
+      )}
+
+      {!locallyVerified && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <h2 className="font-semibold">Verify your email first</h2>
+          <p className="mt-1 text-sm">
+            You must verify your email address before publishing a professional profile. We'll send a secure verification link to {/**/} your sign-in email.
+          </p>
+          <div className="mt-3 flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={handleSendVerification}
+              disabled={verificationSending}
+              className="rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {verificationSending ? 'Sending email…' : 'Verify email first — send verification email'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCheckVerification}
+              disabled={verificationChecking}
+              className="rounded-lg border border-amber-400 px-4 py-2.5 text-sm font-semibold text-amber-950 disabled:opacity-60"
+            >
+              {verificationChecking ? 'Checking…' : "I've verified — check again"}
+            </button>
+          </div>
+          {verificationMessage && <p role="status" className="mt-3 text-sm">{verificationMessage}</p>}
         </div>
       )}
 
@@ -472,7 +541,7 @@ export function ProfileOnboardingView({
           </p>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || !locallyVerified}
             className="px-6 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {saving ? 'Publishing Profile...' : existingProfile ? 'Save Profile Changes' : 'Publish Professional Profile'}
