@@ -100,7 +100,7 @@ export function DirectoryView({
       <section id="directory-catalog" aria-labelledby="directory-heading" className="mx-auto max-w-[1240px] scroll-mt-24 px-5 sm:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Guildwork directory</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Oryveka directory</p>
             <h2 id="directory-heading" className="mt-2 text-2xl font-bold tracking-tight text-white">Browse available professionals</h2>
           </div>
           <p className="text-xs text-guild-400">{filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) ? 'Nearby providers · within 30 km' : filters.serviceMode === 'online' ? 'Worldwide online providers' : ''} {filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
