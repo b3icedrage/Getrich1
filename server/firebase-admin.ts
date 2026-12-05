@@ -41,11 +41,25 @@ export function adminBucket() {
   return getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET);
 }
 
+export class FirebaseRequestAuthError extends Error {
+  constructor(public readonly statusCode: 401 | 403, message: string) {
+    super(message);
+    this.name = 'FirebaseRequestAuthError';
+  }
+}
+
 export async function verifyFirebaseRequest(req: any) {
   const header = String(req.headers?.authorization ?? '');
   const match = header.match(/^Bearer (.+)$/i);
-  if (!match) throw new Error('Authentication required.');
-  const decoded = await adminAuth().verifyIdToken(match[1], true);
-  if (!decoded.email_verified) throw new Error('Verify your email address first.');
+  if (!match) throw new FirebaseRequestAuthError(401, 'Sign in to continue.');
+  let decoded;
+  try {
+    decoded = await adminAuth().verifyIdToken(match[1], true);
+  } catch {
+    throw new FirebaseRequestAuthError(401, 'Your session is invalid or expired. Please sign in again.');
+  }
+  if (!decoded.email_verified) {
+    throw new FirebaseRequestAuthError(403, 'Verify your email address before making payments.');
+  }
   return decoded;
 }
