@@ -21,6 +21,8 @@ interface ProfileOnboardingViewProps {
     category: ServiceCategory;
     serviceMode: ServiceMode;
     location: string;
+    locationLat?: number;
+    locationLng?: number;
     hourlyRate: number;
     skills: string[];
     availability: string;
@@ -56,6 +58,9 @@ export function ProfileOnboardingView({
   const [location, setLocation] = useState(
     existingProfile?.location ?? 'Remote & Local'
   );
+  const [locationLat, setLocationLat] = useState<number | undefined>(existingProfile?.locationLat);
+  const [locationLng, setLocationLng] = useState<number | undefined>(existingProfile?.locationLng);
+  const [locationStatus, setLocationStatus] = useState('');
   const [hourlyRate, setHourlyRate] = useState(
     String(existingProfile?.hourlyRate ?? 95)
   );
@@ -104,6 +109,8 @@ export function ProfileOnboardingView({
       category,
       serviceMode,
       location: location.trim(),
+      locationLat,
+      locationLng,
       hourlyRate: parsedRate,
       skills,
       availability: availability.trim(),
@@ -307,6 +314,26 @@ export function ProfileOnboardingView({
               />
               {errors.location && (
                 <p className="text-xs text-red-700 mt-1">{errors.location}</p>
+              )}
+              {serviceMode !== 'online' && (
+                <div className="mt-2">
+                  <button type="button" onClick={() => {
+                    if (!navigator.geolocation) { setLocationStatus('Location detection is not supported by this device.'); return; }
+                    setLocationStatus('Requesting location permission…');
+                    navigator.geolocation.getCurrentPosition(
+                      (position) => {
+                        setLocationLat(position.coords.latitude);
+                        setLocationLng(position.coords.longitude);
+                        setLocationStatus('Service area location saved. Your exact coordinates are not shown publicly.');
+                      },
+                      () => setLocationStatus('Location unavailable. Check browser permission or enter your city/area above.'),
+                      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+                    );
+                  }} className="text-xs font-semibold text-blue-700 underline underline-offset-2">
+                    {locationLat !== undefined ? 'Update service area location' : 'Use device location for local search'}
+                  </button>
+                  {locationStatus && <p className="mt-1 text-[11px] text-zinc-500">{locationStatus}</p>}
+                </div>
               )}
             </div>
 
