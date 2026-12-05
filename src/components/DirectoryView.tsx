@@ -18,6 +18,9 @@ interface DirectoryViewProps {
   onUserLocationDetected: (lat: number, lng: number) => void;
   onSelectProvider: (provider: ProviderProfile) => void;
   onBecomePro: () => void;
+  pageMode?: 'home' | 'online' | 'local';
+  onNavigateHome?: () => void;
+  onOpenServices: (mode: 'online' | 'physical') => void;
 }
 
 const DIGITAL_CATEGORIES: ServiceCategory[] = ['Engineering & Web', 'Design & Brand', 'Photography & Media', 'Operations & Finance'];
@@ -31,6 +34,9 @@ export function DirectoryView({
   onUserLocationDetected,
   onSelectProvider,
   onBecomePro,
+  pageMode = 'home',
+  onNavigateHome,
+  onOpenServices,
 }: DirectoryViewProps) {
   const handleFiltersChange = (next: DirectoryFilters) => {
     onFiltersChange(next);
@@ -55,7 +61,7 @@ export function DirectoryView({
 
   const setCategory = (category: 'All' | ServiceCategory) => {
     onFiltersChange({ ...filters, category });
-    document.getElementById('directory-catalog')?.scrollIntoView({ behavior: 'smooth' });
+    if (pageMode === 'home') document.getElementById('directory-catalog')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const hasActiveFilters = Boolean(
@@ -69,9 +75,20 @@ export function DirectoryView({
 
   return (
     <div className="min-h-screen bg-guild-950 pb-16 text-white">
-      <MarketplaceHero filters={filters} onFiltersChange={handleFiltersChange} providerCount={providers.filter((provider) => provider.isActive).length} />
+      {pageMode === 'home' ? (
+        <MarketplaceHero filters={filters} onFiltersChange={handleFiltersChange} providerCount={providers.filter((provider) => provider.isActive).length} onOpenServices={onOpenServices} />
+      ) : (
+        <section className="border-b border-guild-700 bg-gradient-to-b from-[#10251F] to-guild-950">
+          <div className="mx-auto max-w-[1240px] px-5 py-10 sm:px-8 sm:py-14">
+            <button type="button" onClick={onNavigateHome} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-emerald-300 hover:text-emerald-200">← Back to Oryveka home</button>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">{pageMode === 'online' ? 'Worldwide talent marketplace' : 'Professionals near you'}</p>
+            <h1 className="mt-3 max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl">{pageMode === 'online' ? 'Find online services' : 'Find local services near you'}</h1>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-guild-300 sm:text-base">{pageMode === 'online' ? 'Hire skilled designers, developers, marketers and specialists from anywhere in the world.' : 'Discover trusted tradespeople and in-person professionals serving your area.'}</p>
+          </div>
+        </section>
+      )}
 
-      <section aria-label="Explore service types" className="mx-auto max-w-[1240px] px-5 py-12 sm:px-8 sm:py-16">
+      {pageMode === 'home' && <section aria-label="Explore service types" className="mx-auto max-w-[1240px] px-5 py-12 sm:px-8 sm:py-16">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Two ways to get it done</p>
@@ -95,9 +112,9 @@ export function DirectoryView({
             <span className="mt-5 flex flex-wrap gap-2">{LOCAL_CATEGORIES.map((category) => <span key={category} onClick={(event) => { event.stopPropagation(); setCategory(category); }} className="rounded-full border border-guild-700 bg-guild-950/80 px-2.5 py-1 text-[11px] text-guild-400">{category}</span>)}</span>
           </button>
         </div>
-      </section>
+      </section>}
 
-      <section aria-labelledby="popular-categories-heading" className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-8">
+      {pageMode === 'home' && <section aria-labelledby="popular-categories-heading" className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-8">
         <div className="mb-6 flex items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Explore what you need</p>
@@ -123,18 +140,18 @@ export function DirectoryView({
             <span className="block px-3 py-3 text-sm font-semibold text-white">Cleaning & Support</span>
           </button>
         </div>
-      </section>
+      </section>}
 
       <section id="directory-catalog" aria-labelledby="directory-heading" className="mx-auto max-w-[1240px] scroll-mt-24 px-5 sm:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Oryveka directory</p>
-            <h2 id="directory-heading" className="mt-2 text-2xl font-bold tracking-tight text-white">Browse available professionals</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">{pageMode === 'online' ? 'Oryveka online directory' : pageMode === 'local' ? 'Oryveka local directory' : 'Oryveka directory'}</p>
+            <h2 id="directory-heading" className="mt-2 text-2xl font-bold tracking-tight text-white">{pageMode === 'online' ? 'Browse worldwide online professionals' : pageMode === 'local' ? 'Browse local professionals' : 'Browse available professionals'}</h2>
           </div>
           <p className="text-xs text-guild-400">{filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) ? 'Nearby providers · within 30 km' : filters.serviceMode === 'online' ? 'Worldwide online providers' : ''} {filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
         </div>
 
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className={`grid items-start gap-6 ${pageMode === 'home' ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
         <div className="min-w-0">
         <div className="mb-7 rounded-3xl border border-guild-700 bg-guild-900 p-4 sm:p-5">
           <div className="flex flex-wrap gap-2">
@@ -178,11 +195,11 @@ export function DirectoryView({
           </div>
         )}
         </div>
-        <TrustSidebar />
+        {pageMode === 'home' && <TrustSidebar />}
         </div>
       </section>
 
-      <section className="mx-auto mt-12 max-w-[1240px] px-5 sm:px-8">
+      {pageMode === 'home' && <section className="mx-auto mt-12 max-w-[1240px] px-5 sm:px-8">
         <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-guild-700 bg-guild-900 p-6 sm:flex-row sm:items-center sm:p-8">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-emerald-300"><Sparkles className="h-3.5 w-3.5" />For independent professionals</div>
@@ -191,7 +208,7 @@ export function DirectoryView({
           </div>
           <button type="button" onClick={onBecomePro} className="shrink-0 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-guild-950 hover:bg-emerald-300">Become a Provider</button>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }
