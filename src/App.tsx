@@ -503,6 +503,14 @@ function MarketplaceApp() {
     skills: string[];
     availability: string;
   }) => {
+    // Optional geolocation values are undefined until the user grants location access.
+    // Firestore rejects undefined fields, so persist coordinates only when they are finite numbers.
+    const { locationLat, locationLng, ...profileFields } = profileData;
+    const locationFields = {
+      ...(typeof locationLat === 'number' && Number.isFinite(locationLat) ? { locationLat } : {}),
+      ...(typeof locationLng === 'number' && Number.isFinite(locationLng) ? { locationLng } : {}),
+    };
+
     if (firebaseUser) {
       const providerRef = doc(db, 'providers', firebaseUser.uid);
       const existingSnap = await getDoc(providerRef);
@@ -511,7 +519,8 @@ function MarketplaceApp() {
           await setDoc(providerRef, {
             id: firebaseUser.uid,
             ownerId: firebaseUser.uid,
-            ...profileData,
+            ...profileFields,
+            ...locationFields,
             avatarUrl: firebaseUser.photoURL ?? '',
             whopPlanTier: subscription.planId,
             completedBookings: 0,
@@ -533,7 +542,8 @@ function MarketplaceApp() {
       } else {
         try {
           await updateDoc(providerRef, {
-            ...profileData,
+            ...profileFields,
+            ...locationFields,
             whopPlanTier: subscription.planId,
             isActive: true,
             updatedAt: serverTimestamp(),
