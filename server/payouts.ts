@@ -3,6 +3,11 @@ import { getWhopApiBaseUrl } from './whop.js';
 
 type PayoutResult = { status: 'paid' | 'not_ready' | 'processing' | 'failed'; transferId?: string; reason?: string };
 
+// A worker may terminate after claiming a payout but before recording the result.
+// Permit recovery after a short lease. Whop's idempotence key below ensures that
+// a retry cannot create a second transfer for the same booking.
+const PROCESSING_LEASE_MS = 5 * 60 * 1000;
+
 export async function transferBookingToSeller(bookingId: string): Promise<PayoutResult> {
   const db = adminDb();
   const bookingRef = db.collection('bookings').doc(bookingId);
@@ -14,8 +19,21 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     booking = snap.data();
     if (booking?.paymentStatus !== 'paid') throw new Error('Buyer payment is not verified.');
     if (booking?.payoutStatus === 'paid') return 'paid';
-    if (booking?.payoutStatus === 'processing') return 'processing';
-    tx.update(bookingRef, { payoutStatus: 'processing', updatedAt: new Date() });
+
+    const processingAt = booking?.payoutProcessingAt instanceof Date
+      ? booking.payoutProcessingAt.getTime()
+      : typeof booking?.payoutProcessingAt?.toMillis === 'function'
+        ? booking.payoutProcessingAt.toMillis()
+        : 0;
+    const leaseIsActive = booking?.payoutStatus === 'processing' &&
+      processingAt > 0 && Date.now() - processingAt < PROCESSING_LEASE_MS;
+    if (leaseIsActive) return 'processing';
+
+    tx.update(bookingRef, {
+      payoutStatus: 'processing',
+      payoutProcessingAt: new Date(),
+      updatedAt: new Date(),
+    });
     return 'claimed';
   });
 
@@ -25,7 +43,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
   const apiKey = process.env.WHOP_API_KEY?.trim();
   const companyId = process.env.WHOP_COMPANY_ID?.trim();
   if (!apiKey || !companyId) {
-    await bookingRef.update({ payoutStatus: 'failed', updatedAt: new Date() });
+    await bookingRef.update({ payoutStatus: 'failed', payoutProcessingAt: null, updatedAt: new Date() });
     return { status: 'failed', reason: 'Whop payout credentials are not configured.' };
   }
 
@@ -33,7 +51,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     const providerSnap = await db.collection('providers').doc(String(booking!.providerId)).get();
     const destinationId = String(providerSnap.data()?.whopConnectedAccountId ?? '');
     if (!/^biz_[A-Za-z0-9]+$/.test(destinationId)) {
-      await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
+      await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
         id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
         type: 'payout_action_required', title: 'Finish payout setup',
@@ -53,7 +71,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     };
     const kycStatus = String(ledger.payout_account_details?.latest_verification?.status ?? '').toLowerCase();
     if (!['approved', 'verified'].includes(kycStatus)) {
-      await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
+      await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
         id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
         type: 'payout_action_required', title: 'Finish payout verification',
@@ -87,6 +105,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
 
     await bookingRef.update({
       payoutStatus: 'paid',
+      payoutProcessingAt: null,
       payoutTransferId: transferBody.id,
       status: 'completed',
       updatedAt: new Date(),
@@ -110,7 +129,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     });
     return { status: 'paid', transferId: transferBody.id };
   } catch (error) {
-    await bookingRef.update({ payoutStatus: 'failed', updatedAt: new Date() });
+    await bookingRef.update({ payoutStatus: 'failed', payoutProcessingAt: null, updatedAt: new Date() });
     console.error('Getrich1 seller transfer failed:', error);
     return { status: 'failed', reason: error instanceof Error ? error.message : 'Transfer failed.' };
   }
