@@ -32,6 +32,7 @@ import { type ReviewFeedItem } from './components/ReviewsHomeView';
 import { DiscoveryFeed } from './components/DiscoveryFeed';
 import { ProviderDashboard } from './components/ProviderDashboard';
 import { AccountDrawer } from './components/AccountDrawer';
+import { LegalPolicyView } from './components/LegalPolicyView';
 import { ProfileOnboardingView } from './components/ProfileOnboardingView';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
@@ -71,7 +72,7 @@ const DEFAULT_SUBSCRIPTION: WhopSubscription = {
 };
 
 function MarketplaceApp() {
-  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : window.location.pathname === '/explore' ? 'directory' : 'home';
+  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : window.location.pathname === '/explore' ? 'directory' : window.location.pathname === '/terms' || window.location.pathname === '/refund-policy' ? 'legal' : 'home';
   const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -125,7 +126,7 @@ function MarketplaceApp() {
   useEffect(() => {
     const syncRoute = () => {
       const path = window.location.pathname;
-      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : path === '/explore' ? 'directory' : 'home');
+      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : path === '/explore' ? 'directory' : path === '/terms' || path === '/refund-policy' ? 'legal' : 'home');
     };
     window.addEventListener('popstate', syncRoute);
     return () => window.removeEventListener('popstate', syncRoute);
@@ -472,7 +473,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : '/';
+    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : tab === 'legal' ? '/terms' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -922,6 +923,8 @@ function MarketplaceApp() {
           />
         )}
 
+        {activeTab === 'legal' && <LegalPolicyView policy={window.location.pathname === '/refund-policy' ? 'refund' : 'terms'} onBack={() => handleNavigate('home')} />}
+
         {activeTab === 'payouts' && (
           <ProviderDashboard
             user={firebaseUser}
@@ -981,7 +984,7 @@ function MarketplaceApp() {
         isAdmin={isAdmin}
         onClose={() => setAccountDrawerOpen(false)}
         onNavigate={(route) => {
-          if (route === 'legal') { window.location.assign('/terms'); return; }
+          if (route === 'legal') { handleNavigate('legal'); return; }
           if (route === 'admin') { window.location.assign('/admin'); return; }
           handleNavigate(route);
         }}
