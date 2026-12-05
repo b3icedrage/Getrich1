@@ -1,3 +1,4 @@
+import { FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 import {
   createWhopSubscriptionCheckout,
   isWhopLiveConfigured,
@@ -11,9 +12,10 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   try {
+    const user = await verifyFirebaseRequest(req);
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const planId: WhopPlanId = body.planId === 'pro' || body.planId === 'studio' ? body.planId : 'starter';
-    const userId = typeof body.userId === 'string' && body.userId.trim() ? body.userId.trim() : 'guest';
+    const planId: WhopPlanId = body.planId === 'pro' || body.planId === 'studio' || body.planId === 'starter' ? body.planId : 'starter';
+    const userId = user.uid;
     if (planId !== 'starter' && !isWhopLiveConfigured()) {
       return res.status(503).json({ error: 'Whop live setup is incomplete. Check WHOP_API_KEY and WHOP_COMPANY_ID in Vercel Production environment.' });
     }
@@ -22,6 +24,9 @@ export default async function handler(req: any, res: any) {
     if (planId !== 'starter' && !session.checkoutUrl) return res.status(502).json({ error: 'Whop did not return a hosted checkout URL.' });
     return res.status(201).json(session);
   } catch (err) {
+    if (err instanceof FirebaseRequestAuthError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     console.error('Whop subscription checkout failed:', err);
     return res.status(502).json({ error: err instanceof Error ? err.message : 'Unable to initialize subscription checkout' });
   }
