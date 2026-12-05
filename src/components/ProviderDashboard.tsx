@@ -16,7 +16,7 @@ interface ProviderDashboardProps {
 
 export function ProviderDashboard({ user, bookings, currentUserId, planId, onMarkDelivered, onRetryPayout, onUpgrade }: ProviderDashboardProps) {
   const ownBookings = useMemo(() => bookings.filter((booking) => booking.providerOwnerId === currentUserId), [bookings, currentUserId]);
-  const inEscrowCents = ownBookings.filter((booking) => booking.paymentStatus === 'paid' && !['completed', 'cancelled'].includes(booking.status)).reduce((sum, booking) => sum + booking.totalCents, 0);
+  const pendingPayoutCents = ownBookings.filter((booking) => booking.paymentStatus === 'paid' && booking.payoutStatus !== 'paid').reduce((sum, booking) => sum + Math.max(0, booking.subtotalCents - booking.platformFeeCents), 0);
   const plan = SUBSCRIPTION_PLANS[planId];
   const activeBookings = ownBookings.filter((booking) => !['completed', 'cancelled'].includes(booking.status));
 
@@ -32,9 +32,9 @@ export function ProviderDashboard({ user, bookings, currentUserId, planId, onMar
             <button onClick={() => document.getElementById('whop-payout-controls')?.scrollIntoView({ behavior: 'smooth' })} className="mt-4 flex h-12 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">Open Whop payouts</button>
           </article>
           <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-            <div className="flex items-center justify-between"><p className="text-xs font-medium text-slate-500">In Escrow</p><ShieldCheck className="h-4 w-4 text-emerald-600" /></div>
-            <p className="mt-3 text-xl font-bold tabular-nums">{formatCurrencyCents(inEscrowCents)}</p>
-            <p className="mt-1 text-[11px] leading-4 text-slate-500">Paid active bookings</p>
+            <div className="flex items-center justify-between"><p className="text-xs font-medium text-slate-500">Pending Seller Payout</p><ShieldCheck className="h-4 w-4 text-emerald-600" /></div>
+            <p className="mt-3 text-xl font-bold tabular-nums">{formatCurrencyCents(pendingPayoutCents)}</p>
+            <p className="mt-1 text-[11px] leading-4 text-slate-500">Paid bookings awaiting Whop transfer</p>
           </article>
           <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
             <p className="text-xs font-medium text-slate-500">Active Plan</p>
