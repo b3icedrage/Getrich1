@@ -191,6 +191,8 @@ function MarketplaceApp() {
             category: d.category as ServiceCategory,
             serviceMode: d.serviceMode as ServiceMode,
             location: String(d.location ?? ''),
+            locationLat: typeof d.locationLat === 'number' ? d.locationLat : undefined,
+            locationLng: typeof d.locationLng === 'number' ? d.locationLng : undefined,
             hourlyRate: Number(d.hourlyRate ?? 0),
             skills: Array.isArray(d.skills) ? d.skills.map(String) : [],
             availability: String(d.availability ?? ''),
@@ -429,6 +431,8 @@ function MarketplaceApp() {
     category: ServiceCategory;
     serviceMode: ServiceMode;
     location: string;
+    locationLat?: number;
+    locationLng?: number;
     hourlyRate: number;
     skills: string[];
     availability: string;
@@ -794,6 +798,7 @@ function MarketplaceApp() {
             filteredProviders={filteredProviders}
             filters={filters}
             onFiltersChange={setFilters}
+            onUserLocationDetected={(lat, lng) => setFilters((prev) => ({ ...prev, userLat: lat, userLng: lng, location: '' }))}
             onSelectProvider={(p) => setSelectedProvider(p)}
             onBecomePro={() => handleNavigate('profile')}
           />
