@@ -73,7 +73,7 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'id', 'ownerId', 'fullName', 'headline', 'bio', 'category',
         'serviceMode', 'location', 'hourlyRate', 'skills', 'availability',
-        'avatarUrl', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
+        'avatarUrl', 'locationLat', 'locationLng', 'ratingCount', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
         'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady'
       ])
       && isValidId(data.id)
@@ -95,6 +95,9 @@ service cloud.firestore {
       && data.skills is list && data.skills.size() >= 1 && data.skills.size() <= 12 && data.skills[0] is string
       && data.availability is string && data.availability.size() >= 2 && data.availability.size() <= 120
       && (!data.keys().hasAny(['avatarUrl']) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+      && (!data.keys().hasAny(['locationLat']) || (data.locationLat is number && data.locationLat >= -90 && data.locationLat <= 90))
+      && (!data.keys().hasAny(['locationLng']) || (data.locationLng is number && data.locationLng >= -180 && data.locationLng <= 180))
+      && (!data.keys().hasAny(['ratingCount']) || (data.ratingCount is number && data.ratingCount >= 0))
       && data.whopPlanTier in ['starter', 'pro', 'studio']
       && data.completedBookings is number && data.completedBookings >= 0
       && data.rating is number && data.rating >= 0 && data.rating <= 5
@@ -213,7 +216,7 @@ service cloud.firestore {
         && incoming().id == providerId
         && incoming().ownerId == request.auth.uid
         && incoming().completedBookings == 0
-        && incoming().rating == 5.0
+        && incoming().rating == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(providerId)
