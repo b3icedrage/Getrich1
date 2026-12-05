@@ -23,7 +23,7 @@ function getWhopClient() {
 export async function transferBookingToSeller(bookingId: string): Promise<PayoutResult> {
   const db = adminDb();
   const bookingRef = db.collection('bookings').doc(bookingId);
-  let booking: Record<string, any>;
+  let booking: Record<string, any> | undefined;
 
   const claim = await db.runTransaction(async (tx) => {
     const snap = await tx.get(bookingRef);
@@ -83,6 +83,19 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
 
     const platformId = (process.env.WHOP_PLATFORM_COMPANY_ID || process.env.WHOP_COMPANY_ID || '').trim();
     if (!platformId) throw new Error('WHOP_PLATFORM_COMPANY_ID is not configured.');
+
+    const apiKey = process.env.WHOP_API_KEY!.trim();
+    const ledgerResponse = await fetch(
+      `${process.env.WHOP_SANDBOX === 'true' ? 'https://sandbox-api.whop.com/api/v1' : 'https://api.whop.com/api/v1'}/ledger_accounts/${encodeURIComponent(destinationId)}`,
+      { headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' } },
+    );
+    if (!ledgerResponse.ok) throw new Error('Whop could not confirm provider payout readiness.');
+    const ledger = await ledgerResponse.json() as { payout_account_details?: { latest_verification?: { status?: string } | null } };
+    const kycStatus = String(ledger.payout_account_details?.latest_verification?.status ?? '').toLowerCase();
+    if (!['approved', 'verified'].includes(kycStatus)) {
+      await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
+      return { status: 'not_ready', reason: 'Provider must complete Whop identity verification and add a payout method.' };
+    }
 
     const transfer = await getWhopClient().transfers.create({
       type: 'balance',
