@@ -202,7 +202,8 @@ export function filterAndSortProviders(
     }
 
     const locationQuery = (filters.location ?? '').trim().toLowerCase();
-    if (filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) && Number.isFinite(filters.userLng) && Number.isFinite(p.locationLat) && Number.isFinite(p.locationLng)) {
+    if (filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) && Number.isFinite(filters.userLng)) {
+      if (!Number.isFinite(p.locationLat) || !Number.isFinite(p.locationLng)) return false;
       const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
       const dLat = toRadians((p.locationLat as number) - (filters.userLat as number));
       const dLng = toRadians((p.locationLng as number) - (filters.userLng as number));
@@ -211,7 +212,7 @@ export function filterAndSortProviders(
       const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
       const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       if (distanceKm > (filters.radiusKm ?? 30)) return false;
-    } else if (locationQuery && !p.location.toLowerCase().includes(locationQuery)) return false;
+    } else if (filters.serviceMode !== 'online' && locationQuery && !p.location.toLowerCase().includes(locationQuery)) return false;
     if (p.rating < (filters.minRating ?? 0)) return false;
 
     if (filters.category !== 'All' && p.category !== filters.category) {
