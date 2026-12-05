@@ -967,7 +967,7 @@ function MarketplaceApp() {
 
         {activeTab === 'admin' && (
           <MarketplaceOperations
-            providers={allProviders}
+            providers={firestoreProviders}
             bookings={bookings}
             isAdmin={isAdmin}
             onSetProviderActive={handleSetProviderActive}
