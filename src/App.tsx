@@ -97,20 +97,20 @@ function MarketplaceApp() {
   useEffect(() => {
     if (selectedProvider) {
       applyPageSeo({
-        title: `${selectedProvider.headline} | ${selectedProvider.fullName} | Guildwork`,
+        title: `${selectedProvider.headline} | ${selectedProvider.fullName} | Oryveka`,
         description: selectedProvider.bio.slice(0, 160),
       });
       return;
     }
     if (activeTab === 'directory') {
       applyPageSeo({
-        title: 'Guildwork | Find Online and Local Services',
-        description: 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Guildwork.',
+        title: 'Oryveka | Find Online and Local Services',
+        description: 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Oryveka.',
       });
     } else {
       applyPageSeo({
-        title: `${activeTab[0].toUpperCase()}${activeTab.slice(1)} | Guildwork`,
-        description: 'Manage your Guildwork marketplace account and services.',
+        title: `${activeTab[0].toUpperCase()}${activeTab.slice(1)} | Oryveka`,
+        description: 'Manage your Oryveka marketplace account and services.',
       });
     }
   }, [activeTab, selectedProvider]);
@@ -851,7 +851,7 @@ function MarketplaceApp() {
 
       <footer className="border-t border-guild-800 bg-guild-950">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-6 py-6 text-xs text-guild-500 sm:flex-row">
-          <span>Guildwork · Online &amp; Physical Service Marketplace</span>
+          <span>Oryveka · Online &amp; Physical Service Marketplace</span>
           <div className="flex items-center gap-6">
             <button
               type="button"
