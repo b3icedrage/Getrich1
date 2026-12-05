@@ -9,7 +9,6 @@ import {
   type WhopPlanId,
 } from './src/utils/marketplace';
 import {
-  createWhopBookingCheckout,
   createWhopSubscriptionCheckout,
   isWhopLiveConfigured,
   performWhopMembershipAction,
@@ -80,51 +79,10 @@ async function startServer() {
     });
   });
 
-  app.post('/api/whop/checkout', async (req, res) => {
-    try {
-      await verifyFirebaseRequest(req);
-      const body = req.body as Record<string, unknown>;
-      const providerId = typeof body.providerId === 'string' ? body.providerId.trim() : '';
-      const providerName = typeof body.providerName === 'string' ? body.providerName.trim() : '';
-      const hourlyRate = Number(body.hourlyRate);
-      const durationHours = Number(body.durationHours);
-      const clientPlanId: WhopPlanId =
-        body.clientPlanId === 'pro' || body.clientPlanId === 'studio'
-          ? body.clientPlanId
-          : 'starter';
-
-      if (
-        !providerId ||
-        !providerName ||
-        !Number.isFinite(hourlyRate) ||
-        hourlyRate < 15 ||
-        hourlyRate > 2500 ||
-        !Number.isFinite(durationHours) ||
-        durationHours < 1 ||
-        durationHours > 24
-      ) {
-        res.status(400).json({ error: 'Invalid booking checkout parameters' });
-        return;
-      }
-
-      const appUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.get('host')}`;
-      const session = await createWhopBookingCheckout({
-        providerId,
-        providerName,
-        hourlyRate,
-        durationHours,
-        clientPlanId,
-        redirectUrl: appUrl,
-      });
-
-      checkoutSessions.set(session.checkoutId, session);
-      res.status(201).json(session);
-    } catch (err) {
-      const status = err instanceof FirebaseRequestAuthError ? err.statusCode : 500;
-      res.status(status).json({
-        error: err instanceof Error ? err.message : 'Unable to create Whop checkout session',
-      });
-    }
+  app.post('/api/whop/checkout', (_req, res) => {
+    res.status(410).json({
+      error: 'This checkout route is retired. Create a booking and approve payment after delivery.',
+    });
   });
 
   app.post('/api/whop/checkout/:checkoutId/confirm', (_req, res) => {
