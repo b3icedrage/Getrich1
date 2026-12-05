@@ -35,5 +35,5 @@ test('production rules prevent buyer self-promotion and require seller role for 
   assert.match(productionRulesText, /function isSeller\(\)/);
   assert.match(productionRulesText, /incoming\(\)\.role == existing\(\)\.role/);
   assert.match(productionRulesText, /allow create: if isValidId\(providerId\)[\s\S]*?&& isSeller\(\)/);
-  assert.match(productionRulesText, /allow update: if isValidId\(providerId\)[\s\S]*?&& isSeller\(\)/);
+  assert.match(productionRulesText, /allow update: if isValidId\\(providerId\\)[\\s\\S]*?isAdmin\\(\\) \\|\\|[\\s\\S]*?isSeller\\(\\)[\\s\\S]*?existing\\(\\)\\.ownerId == request\\.auth\\.uid/);
 });
