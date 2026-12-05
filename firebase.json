@@ -2,6 +2,10 @@
   "firestore": [
     {
       "database": "(default)",
+      "rules": "firestore-default.rules"
+    },
+    {
+      "database": "ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72",
       "rules": "firestore.rules"
     }
   ],
