@@ -68,7 +68,7 @@ const DEFAULT_SUBSCRIPTION: WhopSubscription = {
 };
 
 function MarketplaceApp() {
-  const getInitialTab = (): ActiveTab => window.location.pathname === '/services/online' ? 'onlineServices' : window.location.pathname === '/services/local' ? 'localServices' : 'directory';
+  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : 'directory';
   const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -119,7 +119,7 @@ function MarketplaceApp() {
   useEffect(() => {
     const syncRoute = () => {
       const path = window.location.pathname;
-      setActiveTab(path === '/services/online' ? 'onlineServices' : path === '/services/local' ? 'localServices' : 'directory');
+      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : 'directory');
     };
     window.addEventListener('popstate', syncRoute);
     return () => window.removeEventListener('popstate', syncRoute);
@@ -431,7 +431,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    const route = tab === 'onlineServices' ? '/services/online' : tab === 'localServices' ? '/services/local' : '/';
+    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'instant' });
