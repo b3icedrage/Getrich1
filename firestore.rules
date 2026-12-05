@@ -74,7 +74,7 @@ service cloud.firestore {
         'id', 'ownerId', 'fullName', 'headline', 'bio', 'category',
         'serviceMode', 'location', 'hourlyRate', 'skills', 'availability',
         'avatarUrl', 'locationLat', 'locationLng', 'ratingCount', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
-        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady'
+        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady', 'isVerified', 'averageResponseHours'
       ])
       && isValidId(data.id)
       && isValidId(data.ownerId)
@@ -98,6 +98,8 @@ service cloud.firestore {
       && (!data.keys().hasAny(['locationLat']) || (data.locationLat is number && data.locationLat >= -90 && data.locationLat <= 90))
       && (!data.keys().hasAny(['locationLng']) || (data.locationLng is number && data.locationLng >= -180 && data.locationLng <= 180))
       && (!data.keys().hasAny(['ratingCount']) || (data.ratingCount is number && data.ratingCount >= 0))
+      && (!data.keys().hasAny(['isVerified']) || data.isVerified is bool)
+      && (!data.keys().hasAny(['averageResponseHours']) || (data.averageResponseHours is number && data.averageResponseHours >= 0 && data.averageResponseHours <= 8760))
       && data.whopPlanTier in ['starter', 'pro', 'studio']
       && data.completedBookings is number && data.completedBookings >= 0
       && data.rating is number && data.rating >= 0 && data.rating <= 5
@@ -208,7 +210,7 @@ service cloud.firestore {
 
     match /providers/{providerId} {
       allow get: if isValidId(providerId) && (existing().isActive == true || (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
-      allow list: if resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() || resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(providerId)
         && isVerifiedUser()
         && isValidProvider(incoming())
@@ -247,7 +249,7 @@ service cloud.firestore {
         && isSignedIn()
         && (existing().clientId == request.auth.uid || existing().providerOwnerId == request.auth.uid || isAdmin());
       allow list: if isSignedIn()
-        && (resource.data.clientId == request.auth.uid || resource.data.providerOwnerId == request.auth.uid);
+        && (isAdmin() || resource.data.clientId == request.auth.uid || resource.data.providerOwnerId == request.auth.uid);
       allow create: if isValidId(bookingId)
         && isVerifiedUser()
         && isValidBooking(incoming())
@@ -297,7 +299,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly(['id', 'recipientId', 'bookingId', 'type', 'title', 'message', 'read', 'createdAt'])
         && incoming().recipientId is string
         && incoming().bookingId is string
-        && incoming().type in ['booking_request', 'booking_accepted', 'work_delivered', 'payment_received', 'payout_sent']
+        && incoming().type in ['booking_request', 'booking_accepted', 'work_delivered', 'payment_received', 'payout_sent', 'message']
         && incoming().title is string && incoming().title.size() <= 100
         && incoming().message is string && incoming().message.size() <= 300
         && incoming().read == false
@@ -311,12 +313,40 @@ service cloud.firestore {
           (incoming().type in ['booking_accepted', 'work_delivered']
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid
             && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().recipientId)
+          ||
+          (incoming().type == 'message'
+            && (get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == request.auth.uid
+              || get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId == request.auth.uid)
+            && incoming().recipientId != request.auth.uid
+            && (incoming().recipientId == get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId
+              || incoming().recipientId == get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerOwnerId))
         );
       allow update: if isVerifiedUser()
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         && request.resource.data.read is bool;
       allow delete: if false;
+    }
+
+    // Booking-linked private messages: only the buyer and assigned provider can read or send.
+    match /conversations/{bookingId}/messages/{messageId} {
+      function bookingRecord() {
+        return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      }
+      function isBookingParticipant() {
+        return isVerifiedUser()
+          && exists(/databases/$(database)/documents/bookings/$(bookingId))
+          && (bookingRecord().clientId == request.auth.uid || bookingRecord().providerOwnerId == request.auth.uid);
+      }
+      allow get, list: if isBookingParticipant();
+      allow create: if isBookingParticipant()
+        && incoming().keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+        && incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+        && incoming().senderId == request.auth.uid
+        && incoming().senderName is string && incoming().senderName.size() <= 80
+        && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 2000
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /bookings/{bookingId}/deliverables/{fileId} {

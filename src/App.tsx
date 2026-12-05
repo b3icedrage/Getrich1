@@ -27,6 +27,7 @@ import {
 } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type ActiveTab } from './components/Header';
+import { FixedBottomNav, type MobileNavTab } from './components/FixedBottomNav';
 import { SignInModal } from './components/SignInModal';
 import { type ReviewFeedItem } from './components/ReviewsHomeView';
 import { DiscoveryFeed } from './components/DiscoveryFeed';
@@ -38,6 +39,7 @@ import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
+import { MarketplaceOperations } from './components/MarketplaceOperations';
 import { applyPageSeo } from './utils/seo';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
@@ -71,7 +73,7 @@ const DEFAULT_SUBSCRIPTION: WhopSubscription = {
 };
 
 function MarketplaceApp() {
-  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : window.location.pathname === '/explore' ? 'directory' : window.location.pathname === '/terms' || window.location.pathname === '/refund-policy' ? 'legal' : 'home';
+  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : window.location.pathname === '/explore' ? 'directory' : window.location.pathname === '/terms' || window.location.pathname === '/refund-policy' ? 'legal' : window.location.pathname === '/admin' ? 'admin' : 'home';
   const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -125,7 +127,7 @@ function MarketplaceApp() {
   useEffect(() => {
     const syncRoute = () => {
       const path = window.location.pathname;
-      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : path === '/explore' ? 'directory' : path === '/terms' || path === '/refund-policy' ? 'legal' : 'home');
+      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : path === '/explore' ? 'directory' : path === '/terms' || path === '/refund-policy' ? 'legal' : path === '/admin' ? 'admin' : 'home');
     };
     window.addEventListener('popstate', syncRoute);
     return () => window.removeEventListener('popstate', syncRoute);
@@ -191,10 +193,9 @@ function MarketplaceApp() {
 
   // Subscribe to public active Firestore providers
   useEffect(() => {
-    const providersQuery = query(
-      collection(db, 'providers'),
-      where('isActive', '==', true)
-    );
+    const providersQuery = isAdmin
+      ? collection(db, 'providers')
+      : query(collection(db, 'providers'), where('isActive', '==', true));
     const unsub = onSnapshot(
       providersQuery,
       (snapshot) => {
@@ -232,7 +233,7 @@ function MarketplaceApp() {
       }
     );
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   // Public customer reviews power the home feed. Only real Firestore review records are shown.
   useEffect(() => {
@@ -268,13 +269,12 @@ function MarketplaceApp() {
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
 
-    const bookingsQuery = query(
-      collection(db, 'bookings'),
-      or(
-        where('clientId', '==', firebaseUser.uid),
-        where('providerOwnerId', '==', firebaseUser.uid)
-      )
-    );
+    const bookingsQuery = isAdmin
+      ? collection(db, 'bookings')
+      : query(collection(db, 'bookings'), or(
+          where('clientId', '==', firebaseUser.uid),
+          where('providerOwnerId', '==', firebaseUser.uid)
+        ));
     const unsubBookings = onSnapshot(
       bookingsQuery,
       (snapshot) => {
@@ -375,7 +375,7 @@ function MarketplaceApp() {
       unsubNotifications();
       unsubSubscription();
     };
-  }, [authReady, firebaseUser]);
+  }, [authReady, firebaseUser, isAdmin]);
 
   const activeUserId = firebaseUser?.uid ?? previewUser?.uid ?? 'demo_user';
   const activeUserName =
@@ -472,7 +472,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : tab === 'legal' ? '/terms' : '/';
+    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : tab === 'legal' ? '/terms' : tab === 'admin' ? '/admin' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -848,6 +848,16 @@ function MarketplaceApp() {
     }
   };
 
+  const handleSetProviderActive = async (providerId: string, active: boolean) => {
+    if (!firebaseUser || !isAdmin) throw new Error('Administrator access is required.');
+    await updateDoc(doc(db, 'providers', providerId), { isActive: active, updatedAt: serverTimestamp() });
+  };
+
+  const handleSetProviderVerified = async (providerId: string, verified: boolean) => {
+    if (!firebaseUser || !isAdmin) throw new Error('Administrator access is required.');
+    await updateDoc(doc(db, 'providers', providerId), { isVerified: verified, updatedAt: serverTimestamp() });
+  };
+
   const handleUpdateMembershipStatus = async (nextStatus: SubscriptionStatus) => {
     if (firebaseUser) {
       try {
@@ -886,6 +896,7 @@ function MarketplaceApp() {
         onNavigate={handleNavigate}
         isSignedIn={isSignedIn}
         hasProfile={Boolean(currentUserProfile)}
+        isAdmin={isAdmin}
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
         searchQuery={filters.query}
@@ -954,10 +965,24 @@ function MarketplaceApp() {
           />
         )}
 
+        {activeTab === 'admin' && (
+          <MarketplaceOperations
+            providers={firestoreProviders}
+            bookings={bookings}
+            isAdmin={isAdmin}
+            onSetProviderActive={handleSetProviderActive}
+            onSetProviderVerified={handleSetProviderVerified}
+          />
+        )}
+
         {activeTab === 'subscriptions' && (
           <SubscriptionsView
             subscription={subscription}
             whopLiveConfigured={whopLiveConfigured}
+            getAuthToken={async () => {
+              if (!firebaseUser) throw new Error('Sign in before making a payment.');
+              return firebaseUser.getIdToken();
+            }}
             onActivatePlan={handleActivatePlan}
             onUpdateMembershipStatus={handleUpdateMembershipStatus}
           />
@@ -1002,7 +1027,7 @@ function MarketplaceApp() {
         onClose={() => setAccountDrawerOpen(false)}
         onNavigate={(route) => {
           if (route === 'legal') { handleNavigate('legal'); return; }
-          if (route === 'admin') { window.location.assign('/admin'); return; }
+          if (route === 'admin') { handleNavigate('admin'); return; }
           handleNavigate(route);
         }}
         onSendVerification={handleSendVerificationEmail}
@@ -1026,6 +1051,17 @@ function MarketplaceApp() {
         clientEmail={firebaseUser?.email ?? ''}
         onClose={() => setSelectedProvider(null)}
         onConfirmBooking={handleConfirmBooking}
+      />
+
+      <FixedBottomNav
+        active={accountDrawerOpen ? 'account' : activeTab === 'bookings' ? 'orders' : activeTab === 'notifications' ? 'messages' : 'explore'}
+        orderCount={bookings.filter((booking) => booking.status === 'pending' && (booking.clientId === activeUserId || booking.providerOwnerId === activeUserId)).length}
+        onNavigate={(tab: Exclude<MobileNavTab, 'account'>) => {
+          if (tab === 'explore') handleNavigate('directory');
+          else if (tab === 'orders') handleNavigate('bookings');
+          else handleNavigate('notifications');
+        }}
+        onAccount={() => setAccountDrawerOpen(true)}
       />
     </div>
   );
