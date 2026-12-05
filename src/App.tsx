@@ -29,6 +29,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type ActiveTab } from './components/Header';
 import { SignInModal } from './components/SignInModal';
 import { DirectoryView } from './components/DirectoryView';
+import { ReviewsHomeView, type ReviewFeedItem } from './components/ReviewsHomeView';
 import { ProfileOnboardingView } from './components/ProfileOnboardingView';
 import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
@@ -68,7 +69,7 @@ const DEFAULT_SUBSCRIPTION: WhopSubscription = {
 };
 
 function MarketplaceApp() {
-  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : 'directory';
+  const getInitialTab = (): ActiveTab => window.location.pathname === '/online-services' ? 'onlineServices' : window.location.pathname === '/local-services' ? 'localServices' : window.location.pathname === '/explore' ? 'directory' : 'home';
   const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -81,6 +82,7 @@ function MarketplaceApp() {
 
   const [bookings, setBookings] = useState<ServiceBooking[]>(INITIAL_DEMO_BOOKINGS);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [reviews, setReviews] = useState<ReviewFeedItem[]>([]);
   const [subscription, setSubscription] = useState<WhopSubscription>(DEFAULT_SUBSCRIPTION);
   const [whopLiveConfigured, setWhopLiveConfigured] = useState(false);
   const [firstTimeOnboarding, setFirstTimeOnboarding] = useState(false);
@@ -103,10 +105,10 @@ function MarketplaceApp() {
       });
       return;
     }
-    if (activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') {
+    if (activeTab === 'home' || activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') {
       applyPageSeo({
-        title: activeTab === 'onlineServices' ? 'Find Online Services | Oryveka' : activeTab === 'localServices' ? 'Find Local Services | Oryveka' : 'Oryveka | Find Online and Local Services',
-        description: activeTab === 'onlineServices' ? 'Hire skilled professionals for online services worldwide on Oryveka.' : activeTab === 'localServices' ? 'Find trusted local and in-person professionals on Oryveka.' : 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Oryveka.',
+        title: activeTab === 'home' ? 'Reviews | Oryveka' : activeTab === 'onlineServices' ? 'Find Online Services | Oryveka' : activeTab === 'localServices' ? 'Find Local Services | Oryveka' : 'Explore Services | Oryveka',
+        description: activeTab === 'home' ? 'Read customer reviews and discover trusted professionals on Oryveka.' : activeTab === 'onlineServices' ? 'Hire skilled professionals for online services worldwide on Oryveka.' : activeTab === 'localServices' ? 'Find trusted local and in-person professionals on Oryveka.' : 'Explore trusted professionals for online and local services on Oryveka.',
       });
     } else {
       applyPageSeo({
@@ -119,7 +121,7 @@ function MarketplaceApp() {
   useEffect(() => {
     const syncRoute = () => {
       const path = window.location.pathname;
-      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : 'directory');
+      setActiveTab(path === '/online-services' ? 'onlineServices' : path === '/local-services' ? 'localServices' : path === '/explore' ? 'directory' : 'home');
     };
     window.addEventListener('popstate', syncRoute);
     return () => window.removeEventListener('popstate', syncRoute);
@@ -164,7 +166,7 @@ function MarketplaceApp() {
               updatedAt: serverTimestamp(),
             });
             if (pendingSignupRole.current === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
-            else { setFirstTimeOnboarding(false); setActiveTab('directory'); }
+            else { setFirstTimeOnboarding(false); setActiveTab('home'); }
           } else {
             const data = snap.data() as { onboardingCompleted?: boolean; role?: string };
             if (!data.onboardingCompleted && data.role === 'seller') {
@@ -223,6 +225,36 @@ function MarketplaceApp() {
       }
     );
     return () => unsub();
+  }, []);
+
+  // Public customer reviews power the home feed. Only real Firestore review records are shown.
+  useEffect(() => {
+    const reviewsQuery = query(collection(db, 'reviews'));
+    const unsubscribe = onSnapshot(reviewsQuery, (snapshot) => {
+      const items: ReviewFeedItem[] = [];
+      snapshot.forEach((reviewDoc) => {
+        const d = reviewDoc.data();
+        const rating = Number(d.rating ?? 0);
+        const comment = String(d.comment ?? d.review ?? d.text ?? '').trim();
+        if (!comment || rating < 1 || rating > 5) return;
+        items.push({
+          id: reviewDoc.id,
+          reviewerName: String(d.reviewerName ?? d.clientName ?? 'Oryveka customer'),
+          providerName: String(d.providerName ?? d.sellerName ?? 'Service provider'),
+          providerHeadline: String(d.providerHeadline ?? d.serviceName ?? ''),
+          rating,
+          comment,
+          createdAt: d.createdAt?.toDate?.()?.toISOString?.() ?? '',
+          reviewerAvatar: typeof d.reviewerAvatar === 'string' ? d.reviewerAvatar : undefined,
+          providerAvatar: typeof d.providerAvatar === 'string' ? d.providerAvatar : undefined,
+        });
+      });
+      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      setReviews(items);
+    }, (error) => {
+      console.warn('Customer reviews could not be loaded.', error);
+    });
+    return () => unsubscribe();
   }, []);
 
   // Subscribe to signed-in user's bookings and subscription
@@ -400,7 +432,7 @@ function MarketplaceApp() {
     await sendEmailVerification(credential.user);
     window.alert('We sent a verification link to your email. Verify it, then sign out and sign back in before publishing a seller profile or booking services.');
     setFirstTimeOnboarding(details.role === 'seller');
-    setActiveTab(details.role === 'seller' ? 'profile' : 'directory');
+    setActiveTab(details.role === 'seller' ? 'profile' : 'home');
   };
 
   const handleDemoSignIn = (fullName: string, role: 'buyer' | 'seller') => {
@@ -423,7 +455,7 @@ function MarketplaceApp() {
     setPreviewUser(null);
     setFirstTimeOnboarding(false);
     setSubscription(DEFAULT_SUBSCRIPTION);
-    setActiveTab('directory');
+    setActiveTab('home');
   };
 
   const handleNavigate = (tab: ActiveTab) => {
@@ -431,7 +463,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : '/';
+    const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -810,6 +842,8 @@ function MarketplaceApp() {
       />
 
       <main className="flex-1">
+        {activeTab === 'home' && <ReviewsHomeView reviews={reviews} onExplore={() => handleNavigate('directory')} />}
+
         {(activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
           <DirectoryView
             providers={allProviders}
@@ -876,7 +910,7 @@ function MarketplaceApp() {
           <div className="flex items-center gap-6">
             <button
               type="button"
-              onClick={() => setActiveTab('directory')}
+              onClick={() => handleNavigate('directory')}
               className="cursor-pointer transition-colors hover:text-emerald-300"
             >
               Directory
@@ -890,7 +924,7 @@ function MarketplaceApp() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('subscriptions')}
+              onClick={() => handleNavigate('subscriptions')}
               className="cursor-pointer transition-colors hover:text-emerald-300"
             >
               Whop Billing
