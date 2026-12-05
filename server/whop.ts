@@ -30,7 +30,7 @@ export interface WhopWebhookHeaders {
 }
 
 export function isWhopLiveConfigured(): boolean {
-  return Boolean(process.env.WHOP_API_KEY?.trim() && process.env.WHOP_COMPANY_ID?.trim());
+  return Boolean(process.env.WHOP_API_KEY?.trim() && (process.env.WHOP_PLATFORM_COMPANY_ID?.trim() || process.env.WHOP_COMPANY_ID?.trim()));
 }
 
 export function verifyWhopWebhookSignature(
