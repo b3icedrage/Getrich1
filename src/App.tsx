@@ -474,6 +474,22 @@ function MarketplaceApp() {
     handleNavigate(mode === 'online' ? 'onlineServices' : 'localServices');
   };
 
+  const handleSendVerificationEmail = async () => {
+    if (!firebaseUser) throw new Error('Please sign in before verifying your email.');
+    if (firebaseUser.emailVerified) return;
+    await sendEmailVerification(firebaseUser);
+  };
+
+  const handleRefreshEmailVerification = async () => {
+    if (!firebaseUser) throw new Error('Please sign in before checking verification.');
+    await firebaseUser.reload();
+    await firebaseUser.getIdToken(true);
+    setFirebaseUser(auth.currentUser);
+    if (!auth.currentUser?.emailVerified) {
+      throw new Error('Your email is not verified yet. Open the verification email and tap its link, then try again.');
+    }
+  };
+
   const handleSaveProfile = async (profileData: {
     fullName: string;
     headline: string;
@@ -865,6 +881,9 @@ function MarketplaceApp() {
             defaultFullName={activeUserName === 'Preview Member' ? '' : activeUserName}
             activePlanId={subscription.planId}
             isFirstTimePrompt={firstTimeOnboarding && !currentUserProfile}
+            emailVerified={firebaseUser?.emailVerified ?? false}
+            onSendVerificationEmail={handleSendVerificationEmail}
+            onRefreshEmailVerification={handleRefreshEmailVerification}
             onSaveProfile={handleSaveProfile}
             onSkipToDirectory={() => setActiveTab('directory')}
           />
