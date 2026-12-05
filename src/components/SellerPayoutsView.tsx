@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { loadWhopElements } from '@whop/embedded-components-vanilla-js';
 import { Elements, PayoutsSession, VerifyElement, AddPayoutMethodElement } from '@whop/embedded-components-react-js';
 import type { User } from 'firebase/auth';
@@ -75,6 +75,20 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
     setStatus(String(data.status || 'not_started'));
     setVerified(Boolean(data.verified));
   };
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void (async () => {
+      try {
+        await syncStatus();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'Could not load payout status.';
+        if (active && !message.toLowerCase().includes('no connected seller account')) setError(message);
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.uid]);
 
   return (
     <section className="mx-auto max-w-[900px] space-y-6 px-6 py-10">

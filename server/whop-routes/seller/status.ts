@@ -1,13 +1,11 @@
 import { WhopClient, WhopEnvironment } from '@whop/sdk';
-import { adminDb, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { FirebaseRequestAuthError, verifySellerRequest } from '../../../server/firebase-admin.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const user = await verifyFirebaseRequest(req);
-    const providerRef = adminDb().collection('providers').doc(user.uid);
-    const provider = await providerRef.get();
-    const companyId = String(provider.data()?.whopConnectedAccountId ?? '');
+    const { providerRef, providerData } = await verifySellerRequest(req);
+    const companyId = String(providerData.whopConnectedAccountId ?? '');
     if (!companyId.startsWith('biz_')) return res.status(409).json({ error: 'No connected seller account.' });
     const apiKey = process.env.WHOP_API_KEY?.trim();
     if (!apiKey) return res.status(503).json({ error: 'Whop API key is not configured.' });
@@ -22,6 +20,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ companyId, status, verified });
   } catch (error) {
     console.error('Whop seller status sync failed:', error);
+    if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
     return res.status(503).json({ error: error instanceof Error ? error.message : 'Could not read seller verification.' });
   }
 }

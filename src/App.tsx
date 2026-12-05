@@ -81,6 +81,7 @@ function MarketplaceApp() {
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [userRole, setUserRole] = useState<'buyer' | 'seller'>('buyer');
 
   const [firestoreProviders, setFirestoreProviders] = useState<ProviderProfile[]>([]);
   const [previewProviders, setPreviewProviders] = useState<ProviderProfile[]>([]);
@@ -153,7 +154,12 @@ function MarketplaceApp() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
-      if (!user) setIsAdmin(false);
+      if (!user) {
+        setIsAdmin(false);
+        setUserRole('buyer');
+        setFirstTimeOnboarding(false);
+        if (activeTab === 'profile' || activeTab === 'payouts') setActiveTab('home');
+      }
 
       if (user) {
         setPreviewUser(null);
@@ -173,14 +179,21 @@ function MarketplaceApp() {
               updatedAt: serverTimestamp(),
             });
             setIsAdmin(false);
-            if (pendingSignupRole.current === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
+            const newRole = pendingSignupRole.current === 'seller' ? 'seller' : 'buyer';
+            setUserRole(newRole);
+            if (newRole === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
             else { setFirstTimeOnboarding(false); setActiveTab('home'); }
           } else {
             const data = snap.data() as { onboardingCompleted?: boolean; role?: string; isAdmin?: boolean };
+            const accountRole = data.role === 'seller' ? 'seller' : 'buyer';
+            setUserRole(accountRole);
             setIsAdmin(data.isAdmin === true);
-            if (!data.onboardingCompleted && data.role === 'seller') {
+            if (accountRole === 'seller' && !data.onboardingCompleted) {
               setFirstTimeOnboarding(true);
               setActiveTab('profile');
+            } else {
+              setFirstTimeOnboarding(false);
+              if (accountRole !== 'seller' && (activeTab === 'profile' || activeTab === 'payouts')) setActiveTab('home');
             }
           }
         } catch (err) {
@@ -472,6 +485,10 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
+    if ((tab === 'profile' || tab === 'payouts') && userRole !== 'seller') {
+      setActiveTab('home');
+      return;
+    }
     const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : tab === 'legal' ? '/terms' : tab === 'admin' ? '/admin' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
@@ -512,6 +529,9 @@ function MarketplaceApp() {
     skills: string[];
     availability: string;
   }) => {
+    if (!firebaseUser || userRole !== 'seller') {
+      throw new Error('Only signed-in seller accounts can create or edit professional profiles.');
+    }
     // Optional geolocation values are undefined until the user grants location access.
     // Firestore rejects undefined fields, so persist coordinates only when they are finite numbers.
     const { locationLat, locationLng, ...profileFields } = profileData;
@@ -541,7 +561,6 @@ function MarketplaceApp() {
           });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             displayName: profileData.fullName,
-            role: 'seller',
             onboardingCompleted: true,
             updatedAt: serverTimestamp(),
           });
@@ -559,7 +578,6 @@ function MarketplaceApp() {
           });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             displayName: profileData.fullName,
-            role: 'seller',
             onboardingCompleted: true,
             updatedAt: serverTimestamp(),
           });
@@ -895,7 +913,8 @@ function MarketplaceApp() {
         activeTab={activeTab}
         onNavigate={handleNavigate}
         isSignedIn={isSignedIn}
-        hasProfile={Boolean(currentUserProfile)}
+        hasProfile={userRole === 'seller' && Boolean(currentUserProfile)}
+        isSeller={userRole === 'seller'}
         isAdmin={isAdmin}
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
@@ -917,7 +936,7 @@ function MarketplaceApp() {
           />
         )}
 
-        {activeTab === 'profile' && (
+        {activeTab === 'profile' && userRole === 'seller' && (
           <ProfileOnboardingView
             existingProfile={currentUserProfile}
             defaultFullName={activeUserName === 'Preview Member' ? '' : activeUserName}
@@ -953,7 +972,7 @@ function MarketplaceApp() {
 
         {activeTab === 'legal' && <LegalPolicyView policy={window.location.pathname === '/refund-policy' ? 'refund' : 'terms'} onBack={() => handleNavigate('home')} />}
 
-        {activeTab === 'payouts' && (
+        {activeTab === 'payouts' && userRole === 'seller' && (
           <ProviderDashboard
             user={firebaseUser}
             bookings={bookings}
@@ -1000,13 +1019,13 @@ function MarketplaceApp() {
             >
               Directory
             </button>
-            <button
+            {userRole === 'seller' && <button
               type="button"
               onClick={() => handleNavigate('profile')}
               className="cursor-pointer transition-colors hover:text-emerald-300"
             >
-              Become a Pro
-            </button>
+              Professional Profile
+            </button>}
             <button
               type="button"
               onClick={() => handleNavigate('subscriptions')}
@@ -1024,6 +1043,7 @@ function MarketplaceApp() {
         displayName={activeUserName}
         planId={subscription.planId}
         isAdmin={isAdmin}
+        isSeller={userRole === 'seller'}
         onClose={() => setAccountDrawerOpen(false)}
         onNavigate={(route) => {
           if (route === 'legal') { handleNavigate('legal'); return; }
