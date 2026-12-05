@@ -11,7 +11,7 @@ interface AccountDrawerProps {
   displayName: string;
   planId: WhopPlanId;
   isAdmin?: boolean;
-  isSeller?: boolean;
+  isSeller: boolean;
   onClose: () => void;
   onNavigate: (route: AccountRoute) => void;
   onSendVerification: () => Promise<void>;
@@ -21,7 +21,7 @@ interface AccountDrawerProps {
 const tierNames: Record<WhopPlanId, string> = { starter: 'Starter', pro: 'Pro Member', studio: 'Studio Team' };
 const feeLabels: Record<WhopPlanId, string> = { starter: '8% Fee', pro: '2% Fee', studio: '0% Fee' };
 
-export function AccountDrawer({ open, user, displayName, planId, isAdmin = false, isSeller = false, onClose, onNavigate, onSendVerification, onSignOut }: AccountDrawerProps) {
+export function AccountDrawer({ open, user, displayName, planId, isAdmin = false, isSeller, onClose, onNavigate, onSendVerification, onSignOut }: AccountDrawerProps) {
   const [sending, setSending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState('');
