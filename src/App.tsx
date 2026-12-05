@@ -584,17 +584,19 @@ function MarketplaceApp() {
     setFirstTimeOnboarding(false);
   };
 
-  const handleConfirmBooking = async (booking: ServiceBooking) => {
+  const handleConfirmBooking = async (booking: ServiceBooking, acceptedPolicies: boolean) => {
     if (!firebaseUser) {
       setSignInModalOpen(true);
       throw new Error('Sign in before booking a service.');
     }
+    if (!acceptedPolicies) throw new Error('Please accept the Terms of Service and Cancellation/Escrow Policy.');
     const token = await firebaseUser.getIdToken();
     const response = await fetch('/api/whop/create-booking-checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({
         providerId: booking.providerId,
+        acceptedPolicies,
         scheduledDate: booking.scheduledDate,
         timeSlot: booking.timeSlot,
         durationHours: booking.durationHours,
