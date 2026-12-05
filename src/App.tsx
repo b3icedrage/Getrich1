@@ -863,6 +863,22 @@ function MarketplaceApp() {
     }
   };
 
+  if (!authReady) {
+    return <div className="min-h-screen flex items-center justify-center bg-guild-950 text-guild-100">Loading Oryveka…</div>;
+  }
+
+  if (!firebaseUser) {
+    return (
+      <SignInModal
+        isOpen
+        onClose={() => {}}
+        onGoogleSignIn={handleGoogleSignIn}
+        onEmailSignUp={handleEmailSignUp}
+        onEmailSignIn={handleEmailSignIn}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-guild-950 text-guild-100">
       <Header
@@ -999,7 +1015,6 @@ function MarketplaceApp() {
         onGoogleSignIn={handleGoogleSignIn}
         onEmailSignUp={handleEmailSignUp}
         onEmailSignIn={handleEmailSignIn}
-        onDemoSignIn={handleDemoSignIn}
       />
 
       <ProviderDetailModal
