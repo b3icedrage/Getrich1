@@ -6,9 +6,10 @@ interface MarketplaceHeroProps {
   filters: DirectoryFilters;
   onFiltersChange: (next: DirectoryFilters) => void;
   providerCount: number;
+  onOpenServices: (mode: 'online' | 'physical') => void;
 }
 
-export function MarketplaceHero({ filters, onFiltersChange, providerCount }: MarketplaceHeroProps) {
+export function MarketplaceHero({ filters, onFiltersChange, providerCount, onOpenServices }: MarketplaceHeroProps) {
   const modes = [
     { value: 'all', label: 'Everywhere' },
     { value: 'online', label: 'Online / Remote' },
@@ -37,7 +38,7 @@ export function MarketplaceHero({ filters, onFiltersChange, providerCount }: Mar
 
         <form
           className="mx-auto mt-9 max-w-4xl rounded-3xl border border-white/10 bg-[#17262B]/95 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-4"
-          onSubmit={(event) => { event.preventDefault(); document.getElementById('directory-catalog')?.scrollIntoView({ behavior: 'smooth' }); }}
+          onSubmit={(event) => { event.preventDefault(); onOpenServices(filters.serviceMode === 'physical' ? 'physical' : 'online'); }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block rounded-2xl border border-guild-700 bg-[#0B151A]/80 px-4 py-3.5 transition-colors focus-within:border-emerald-400/70">
@@ -71,12 +72,12 @@ export function MarketplaceHero({ filters, onFiltersChange, providerCount }: Mar
         </form>
 
         <div className="mx-auto mt-5 grid max-w-4xl gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'online', location: '', userLat: undefined, userLng: undefined })} className={`group flex items-center gap-4 rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 ${filters.serviceMode === 'online' ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10 bg-[#173D32]/75 hover:border-emerald-400/35'}`}>
+          <button type="button" onClick={() => onOpenServices('online')} className={`group flex items-center gap-4 rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 ${filters.serviceMode === 'online' ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10 bg-[#173D32]/75 hover:border-emerald-400/35'}`}>
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/10 text-emerald-300"><Globe2 className="h-6 w-6" /></span>
             <span className="min-w-0"><span className="block text-sm font-bold text-white">Online services</span><span className="mt-1 block text-xs text-[#B7D9CC]">Hire talent worldwide</span></span>
             <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-emerald-300 transition-transform group-hover:translate-x-1" />
           </button>
-          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'physical', location: '' })} className={`group flex items-center gap-4 rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 ${filters.serviceMode === 'physical' ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10 bg-[#24343B]/75 hover:border-emerald-400/35'}`}>
+          <button type="button" onClick={() => onOpenServices('physical')} className={`group flex items-center gap-4 rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 ${filters.serviceMode === 'physical' ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10 bg-[#24343B]/75 hover:border-emerald-400/35'}`}>
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/10 text-emerald-300"><MapPin className="h-6 w-6" /></span>
             <span className="min-w-0"><span className="block text-sm font-bold text-white">Local services</span><span className="mt-1 block text-xs text-[#B7C7C6]">Find people nearby</span></span>
             <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-emerald-300 transition-transform group-hover:translate-x-1" />
