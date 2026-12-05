@@ -27,6 +27,7 @@ import {
 } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type ActiveTab } from './components/Header';
+import { FixedBottomNav, type MobileNavTab } from './components/FixedBottomNav';
 import { SignInModal } from './components/SignInModal';
 import { type ReviewFeedItem } from './components/ReviewsHomeView';
 import { DiscoveryFeed } from './components/DiscoveryFeed';
@@ -1026,6 +1027,17 @@ function MarketplaceApp() {
         clientEmail={firebaseUser?.email ?? ''}
         onClose={() => setSelectedProvider(null)}
         onConfirmBooking={handleConfirmBooking}
+      />
+
+      <FixedBottomNav
+        active={accountDrawerOpen ? 'account' : activeTab === 'bookings' ? 'orders' : activeTab === 'notifications' ? 'messages' : 'explore'}
+        orderCount={bookings.filter((booking) => booking.status === 'pending' && (booking.clientId === activeUserId || booking.providerOwnerId === activeUserId)).length}
+        onNavigate={(tab: Exclude<MobileNavTab, 'account'>) => {
+          if (tab === 'explore') handleNavigate('directory');
+          else if (tab === 'orders') handleNavigate('bookings');
+          else handleNavigate('notifications');
+        }}
+        onAccount={() => setAccountDrawerOpen(true)}
       />
     </div>
   );
