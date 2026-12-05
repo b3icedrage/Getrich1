@@ -193,10 +193,9 @@ function MarketplaceApp() {
 
   // Subscribe to public active Firestore providers
   useEffect(() => {
-    const providersQuery = query(
-      collection(db, 'providers'),
-      where('isActive', '==', true)
-    );
+    const providersQuery = isAdmin
+      ? collection(db, 'providers')
+      : query(collection(db, 'providers'), where('isActive', '==', true));
     const unsub = onSnapshot(
       providersQuery,
       (snapshot) => {
@@ -234,7 +233,7 @@ function MarketplaceApp() {
       }
     );
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   // Public customer reviews power the home feed. Only real Firestore review records are shown.
   useEffect(() => {
@@ -270,13 +269,12 @@ function MarketplaceApp() {
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
 
-    const bookingsQuery = query(
-      collection(db, 'bookings'),
-      or(
-        where('clientId', '==', firebaseUser.uid),
-        where('providerOwnerId', '==', firebaseUser.uid)
-      )
-    );
+    const bookingsQuery = isAdmin
+      ? collection(db, 'bookings')
+      : query(collection(db, 'bookings'), or(
+          where('clientId', '==', firebaseUser.uid),
+          where('providerOwnerId', '==', firebaseUser.uid)
+        ));
     const unsubBookings = onSnapshot(
       bookingsQuery,
       (snapshot) => {
@@ -377,7 +375,7 @@ function MarketplaceApp() {
       unsubNotifications();
       unsubSubscription();
     };
-  }, [authReady, firebaseUser]);
+  }, [authReady, firebaseUser, isAdmin]);
 
   const activeUserId = firebaseUser?.uid ?? previewUser?.uid ?? 'demo_user';
   const activeUserName =
