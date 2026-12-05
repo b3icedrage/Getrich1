@@ -5,6 +5,8 @@ import { formatCurrencyCents } from '../utils/marketplace';
 interface EscrowCheckoutModalProps {
   open: boolean;
   amountCents: number;
+  serviceTotalCents: number;
+  platformFeeCents: number;
   serviceLabel: string;
   busy?: boolean;
   onClose: () => void;
@@ -42,8 +44,9 @@ export function EscrowCheckoutModal({ open, amountCents, serviceLabel, busy = fa
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <p className="text-xs font-semibold text-slate-500">Service</p><p className="mt-1 text-sm font-semibold text-slate-900">{serviceLabel}</p>
             <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-sm">
-              <div className="flex justify-between"><span className="text-slate-600">Service Total</span><strong className="tabular-nums text-slate-950">{formatCurrencyCents(amountCents)}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-600">Escrow Protection</span><strong className="tabular-nums text-emerald-600">$0.00</strong></div>
+              <div className="flex justify-between"><span className="text-slate-600">Service Total</span><strong className="tabular-nums text-slate-950">{formatCurrencyCents(serviceTotalCents)}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-600">Platform fee</span><strong className="tabular-nums text-slate-700">{formatCurrencyCents(platformFeeCents)}</strong></div>
+              <div className="flex justify-between border-t border-slate-200 pt-2"><span className="font-semibold text-slate-800">Total due</span><strong className="tabular-nums text-slate-950">{formatCurrencyCents(amountCents)}</strong></div>
             </div>
           </div>
           <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /><p>Payment is processed by Whop. Funds are transferred to the seller after delivery approval, subject to Whop's payment and payout rules.</p></div>
