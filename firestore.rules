@@ -319,6 +319,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Booking-linked private messages: only the buyer and assigned provider can read or send.
+    match /conversations/{bookingId}/messages/{messageId} {
+      function bookingRecord() {
+        return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      }
+      function isBookingParticipant() {
+        return isVerifiedUser()
+          && exists(/databases/$(database)/documents/bookings/$(bookingId))
+          && (bookingRecord().clientId == request.auth.uid || bookingRecord().providerOwnerId == request.auth.uid);
+      }
+      allow get, list: if isBookingParticipant();
+      allow create: if isBookingParticipant()
+        && incoming().keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+        && incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+        && incoming().senderId == request.auth.uid
+        && incoming().senderName is string && incoming().senderName.size() <= 80
+        && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 2000
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /bookings/{bookingId}/deliverables/{fileId} {
       function bookingData() {
         return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
