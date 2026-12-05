@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bell, Menu, Sparkles, X } from 'lucide-react';
 
-export type ActiveTab = 'directory' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
+export type ActiveTab = 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
 
 interface HeaderProps {
   activeTab: ActiveTab;
