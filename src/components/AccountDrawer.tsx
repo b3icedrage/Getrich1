@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BadgeCheck, CalendarDays, ChevronRight, FileText, LayoutDashboard, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
+import { BadgeCheck, CalendarDays, ChevronRight, FileText, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { WhopPlanId } from '../utils/marketplace';
 
@@ -62,7 +62,7 @@ export function AccountDrawer({ open, user, displayName, planId, isAdmin = false
           <nav className="space-y-1 px-2 py-4">
             <button onClick={() => navigate('bookings')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><CalendarDays className="h-5 w-5 text-slate-500" />My Bookings</button>
             <button onClick={() => navigate('payouts')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><Wallet className="h-5 w-5 text-slate-500" />Provider Studio &amp; Payouts</button>
-            <button onClick={() => navigate('legal')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><FileText className="h-5 w-5 text-slate-500" />Legal &amp; Escrow Policy</button>
+            <button onClick={() => navigate('legal')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><FileText className="h-5 w-5 text-slate-500" />Legal &amp; Payment Policy</button>
             {isAdmin && <button onClick={() => navigate('admin')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><ShieldCheck className="h-5 w-5 text-slate-500" />Admin Console</button>}
           </nav>
         </div>
