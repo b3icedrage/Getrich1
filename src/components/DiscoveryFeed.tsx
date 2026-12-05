@@ -30,7 +30,7 @@ const tierClass = {
 };
 
 function initials(name: string) {
-  return name.trim().split(/\\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'G';
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'G';
 }
 
 function bestReview(provider: ProviderProfile, reviews: ReviewFeedItem[]) {
