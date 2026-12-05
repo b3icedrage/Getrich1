@@ -1,5 +1,5 @@
-import React from 'react';
-import { CheckCircle2, Compass, ShieldCheck, Star, BadgeCheck, LockKeyhole, Award } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bookmark, BookmarkCheck, CheckCircle2, Compass, ShieldCheck, Star, BadgeCheck, LockKeyhole, Award } from 'lucide-react';
 import type { ReviewFeedItem } from './ReviewsHomeView';
 import { MobileSearchCard } from './MobileSearchCard';
 import { type DirectoryFilters, type ProviderProfile, type ServiceCategory } from '../utils/marketplace';
@@ -38,6 +38,34 @@ function bestReview(provider: ProviderProfile, reviews: ReviewFeedItem[]) {
 }
 
 export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, onFiltersChange, onSelectProvider }: DiscoveryFeedProps) {
+  const [savedProviderIds, setSavedProviderIds] = useState<string[]>(() => {
+    try {
+      const stored = window.localStorage.getItem('guildwork:saved-providers');
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('guildwork:saved-providers', JSON.stringify(savedProviderIds));
+    } catch {
+      // Saving is an enhancement; private browsing or storage limits should not break discovery.
+    }
+  }, [savedProviderIds]);
+
+  const toggleSavedProvider = (providerId: string) => {
+    setSavedProviderIds((current) => current.includes(providerId)
+      ? current.filter((id) => id !== providerId)
+      : [...current, providerId]);
+  };
+
+  const visibleProviders = showSavedOnly
+    ? filteredProviders.filter((provider) => savedProviderIds.includes(provider.id))
+    : filteredProviders;
   const setMode = (mode: 'online' | 'physical') => onFiltersChange({
     ...filters,
     serviceMode: mode,
@@ -103,12 +131,21 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
           </div>
         </section>
 
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-white md:text-slate-900">Discover professionals</h2>
+            <p className="mt-0.5 text-xs text-slate-400 md:text-slate-500">{visibleProviders.length} matching · {savedProviderIds.length} saved</p>
+          </div>
+          <button type="button" onClick={() => setShowSavedOnly((current) => !current)} aria-pressed={showSavedOnly} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition ${showSavedOnly ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-700 bg-[#131B2E] text-slate-200 hover:border-emerald-500/60 md:border-slate-300 md:bg-white md:text-slate-700'}`}>
+            <Bookmark className="h-3.5 w-3.5" /> {showSavedOnly ? 'Showing saved' : 'Saved providers'} {savedProviderIds.length > 0 && <span className="rounded-full bg-black/10 px-1.5 py-0.5">{savedProviderIds.length}</span>}
+          </button>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
-          {filteredProviders.map((provider) => {
+          {visibleProviders.map((provider) => {
             const review = bestReview(provider, reviews);
             const tier = provider.whopPlanTier ?? 'starter';
             return (
-              <button key={provider.id} type="button" onClick={() => onSelectProvider(provider)} className="group overflow-hidden rounded-2xl border border-slate-800 bg-[#131B2E] text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-500/40 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 md:rounded-xl md:border-slate-200 md:bg-white md:hover:border-slate-200 md:hover:shadow-md md:focus:ring-indigo-500">
+              <article key={provider.id} className="group overflow-hidden rounded-2xl border border-slate-800 bg-[#131B2E] text-left shadow-sm transition hover:border-emerald-500/40 hover:shadow-lg md:rounded-xl md:border-slate-200 md:bg-white md:hover:border-slate-200"><button type="button" onClick={() => onSelectProvider(provider)} className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
                 <div className="min-h-[104px] bg-slate-900 p-4 text-white md:bg-slate-800">
                   <p className="text-sm leading-relaxed text-slate-100">{review ? `“${review.comment}”` : '“A client review will appear here once this provider has received verified feedback.”'}</p>
                   {review && <p className="mt-2 text-[11px] font-medium text-slate-400 md:text-slate-300">— {review.reviewerName}</p>}
@@ -131,15 +168,23 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                 </div>
                 <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-400" />Whop Checkout Available</span></div>
               </button>
+              <div className="flex items-center justify-between border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
+                <span className="text-[11px] text-slate-400 md:text-slate-500">Keep this professional on your shortlist</span>
+                <button type="button" onClick={() => toggleSavedProvider(provider.id)} aria-pressed={savedProviderIds.includes(provider.id)} aria-label={savedProviderIds.includes(provider.id) ? `Remove ${provider.fullName} from saved providers` : `Save ${provider.fullName}`} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${savedProviderIds.includes(provider.id) ? 'bg-emerald-500/15 text-emerald-300 md:bg-emerald-50 md:text-emerald-700' : 'bg-slate-800 text-slate-200 hover:bg-slate-700 md:bg-slate-100 md:text-slate-700 md:hover:bg-slate-200'}`}>
+                  {savedProviderIds.includes(provider.id) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                  {savedProviderIds.includes(provider.id) ? 'Saved' : 'Save'}
+                </button>
+              </div>
+            </article>
             );
           })}
         </div>
-        {filteredProviders.length === 0 && (
+        {visibleProviders.length === 0 && (
           <div className="rounded-xl border border-dashed border-slate-700 bg-[#131B2E] px-6 py-16 text-center md:border-slate-300 md:bg-white">
             <Compass className="mx-auto h-8 w-8 text-slate-400" />
-            <h2 className="mt-3 text-base font-semibold text-slate-100 md:text-slate-900">No matching providers yet</h2>
-            <p className="mt-1 text-sm text-slate-400 md:text-slate-500">Try another category or search term.</p>
-            <button type="button" onClick={() => onFiltersChange({ ...filters, query: '', location: '', category: 'All', serviceMode: 'all' })} className="mt-4 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 md:bg-indigo-600 md:text-white md:hover:bg-indigo-700">Clear filters</button>
+            <h2 className="mt-3 text-base font-semibold text-slate-100 md:text-slate-900">{showSavedOnly ? 'No saved providers match these filters' : 'No matching providers yet'}</h2>
+            <p className="mt-1 text-sm text-slate-400 md:text-slate-500">{showSavedOnly ? 'Save a professional to build your shortlist, or clear the saved-only view.' : 'Try another category or search term.'}</p>
+            {showSavedOnly ? <button type="button" onClick={() => setShowSavedOnly(false)} className="mt-4 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950">Show all providers</button> : <button type="button" onClick={() => onFiltersChange({ ...filters, query: '', location: '', category: 'All', serviceMode: 'all' })} className="mt-4 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 md:bg-indigo-600 md:text-white md:hover:bg-indigo-700">Clear filters</button>}
           </div>
         )}
         <p className="mt-8 text-center text-xs text-slate-500">{providers.filter((provider) => provider.isActive).length} active providers · Reviews shown only when real review records exist</p>
