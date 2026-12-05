@@ -18,7 +18,7 @@ interface ProviderDetailModalProps {
   clientName: string;
   clientEmail?: string;
   onClose: () => void;
-  onConfirmBooking: (booking: ServiceBooking) => Promise<void>;
+  onConfirmBooking: (booking: ServiceBooking, acceptedPolicies: boolean) => Promise<void>;
 }
 
 const TIME_SLOTS = [
@@ -61,6 +61,7 @@ export function ProviderDetailModal({
   const [taskSummary, setTaskSummary] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [checkoutSession, setCheckoutSession] = useState<CheckoutSessionResponse | null>(null);
   const [imgError, setImgError] = useState(false);
 
@@ -132,7 +133,7 @@ export function ProviderDetailModal({
         status: 'pending',
         createdAtIso: new Date().toISOString(),
       };
-      await onConfirmBooking(booking);
+      await onConfirmBooking(booking, acceptedPolicies);
       onClose();
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Unable to send booking request.' });
@@ -480,17 +481,22 @@ export function ProviderDetailModal({
                   </div>
                 </div>
 
+                <label className="flex items-start gap-2 text-xs leading-5 text-zinc-700">
+                  <input type="checkbox" checked={acceptedPolicies} onChange={(e) => setAcceptedPolicies(e.target.checked)} className="mt-1" />
+                  <span>I agree to Oryveka’s <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Terms of Service</a> and <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Cancellation/Escrow Policy</a>.</span>
+                </label>
+
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !acceptedPolicies}
                   className="w-full px-4 py-3 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {submitting ? 'Sending request...' : 'Send booking request'}
+                  {submitting ? 'Opening secure checkout...' : 'Proceed to Payment'}
                 </button>
 
                 <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>No payment is taken until the work is approved</span>
+                  <span>Payment is held by Whop until completion and dispute checks</span>
                 </p>
               </form>
             )}
