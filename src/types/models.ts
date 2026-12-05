@@ -1,4 +1,4 @@
-import type { Timestamp } from 'firebase-admin/firestore';
+import type { Timestamp } from 'firebase/firestore';
 
 export type MembershipTier = 'starter' | 'pro' | 'studio';
 export type BookingStatus =
