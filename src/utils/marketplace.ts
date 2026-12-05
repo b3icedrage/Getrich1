@@ -27,6 +27,8 @@ export interface ProviderProfile {
   category: ServiceCategory;
   serviceMode: ServiceMode;
   location: string;
+  locationLat?: number;
+  locationLng?: number;
   hourlyRate: number;
   skills: string[];
   availability: string;
@@ -173,6 +175,9 @@ export function calculateBookingPricing(
 export interface DirectoryFilters {
   query: string;
   location?: string;
+  userLat?: number;
+  userLng?: number;
+  radiusKm?: number;
   minRating?: number;
   serviceMode: 'all' | 'online' | 'physical';
   category: 'All' | ServiceCategory;
@@ -197,7 +202,16 @@ export function filterAndSortProviders(
     }
 
     const locationQuery = (filters.location ?? '').trim().toLowerCase();
-    if (locationQuery && !p.location.toLowerCase().includes(locationQuery)) return false;
+    if (filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) && Number.isFinite(filters.userLng) && Number.isFinite(p.locationLat) && Number.isFinite(p.locationLng)) {
+      const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+      const dLat = toRadians((p.locationLat as number) - (filters.userLat as number));
+      const dLng = toRadians((p.locationLng as number) - (filters.userLng as number));
+      const lat1 = toRadians(filters.userLat as number);
+      const lat2 = toRadians(p.locationLat as number);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      if (distanceKm > (filters.radiusKm ?? 30)) return false;
+    } else if (locationQuery && !p.location.toLowerCase().includes(locationQuery)) return false;
     if (p.rating < (filters.minRating ?? 0)) return false;
 
     if (filters.category !== 'All' && p.category !== filters.category) {
@@ -226,6 +240,17 @@ export function filterAndSortProviders(
   });
 
   return [...filtered].sort((a, b) => {
+    if (filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) && Number.isFinite(filters.userLng)) {
+      const distance = (p: ProviderProfile) => {
+        if (!Number.isFinite(p.locationLat) || !Number.isFinite(p.locationLng)) return Number.POSITIVE_INFINITY;
+        const rad = (n: number) => (n * Math.PI) / 180;
+        const dLat = rad((p.locationLat as number) - (filters.userLat as number));
+        const dLng = rad((p.locationLng as number) - (filters.userLng as number));
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(filters.userLat as number)) * Math.cos(rad(p.locationLat as number)) * Math.sin(dLng / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      };
+      return distance(a) - distance(b);
+    }
     if (filters.sortBy === 'rate_asc') return a.hourlyRate - b.hourlyRate;
     if (filters.sortBy === 'rate_desc') return b.hourlyRate - a.hourlyRate;
     if (filters.sortBy === 'rating') return b.rating - a.rating || b.completedBookings - a.completedBookings;
