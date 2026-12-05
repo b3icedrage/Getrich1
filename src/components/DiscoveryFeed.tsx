@@ -53,7 +53,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="sticky top-16 z-30 border-b border-slate-200 bg-white/95 backdrop-blur md:top-16">
+      <div className="sticky top-14 z-30 border-b border-slate-200 bg-white/95 backdrop-blur md:top-16">
         <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6">
           <div className="flex rounded-full bg-slate-100 p-1 md:hidden">
             <button onClick={() => setMode('online')} className={`flex-1 rounded-full py-2 text-sm font-semibold ${filters.serviceMode !== 'physical' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Online</button>
