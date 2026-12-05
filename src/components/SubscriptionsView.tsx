@@ -11,6 +11,7 @@ import {
 interface SubscriptionsViewProps {
   subscription: WhopSubscription;
   whopLiveConfigured: boolean;
+  getAuthToken: () => Promise<string>;
   onActivatePlan: (params: {
     planId: WhopPlanId;
     whopMembershipId: string;
@@ -30,6 +31,7 @@ interface PendingSubCheckout {
 export function SubscriptionsView({
   subscription,
   whopLiveConfigured,
+  getAuthToken,
   onActivatePlan,
   onUpdateMembershipStatus,
 }: SubscriptionsViewProps) {
@@ -44,9 +46,10 @@ export function SubscriptionsView({
     setError(null);
     setBusyPlan(planId);
     try {
+      const token = await getAuthToken();
       const res = await fetch('/api/whop/subscriptions/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           planId,
           userId: subscription.userId,
