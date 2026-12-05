@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Compass, Search, ShieldCheck, Star } from 'lucide-react';
+import { CheckCircle2, Compass, ShieldCheck, Star } from 'lucide-react';
 import type { ReviewFeedItem } from './ReviewsHomeView';
 import {
   type DirectoryFilters,
@@ -72,10 +72,6 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Reviews-first discovery</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Find work worth trusting.</h1>
             <p className="mt-1 text-sm text-slate-500">Explore providers, backed by real customer feedback.</p>
-          </div>
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={filters.query} onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })} placeholder="Search services or providers..." className="w-full rounded-full bg-slate-100 py-3 pl-10 pr-4 text-sm outline-none ring-indigo-500/20 placeholder:text-slate-400 focus:ring-2" />
           </div>
         </div>
 
