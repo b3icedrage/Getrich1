@@ -690,14 +690,18 @@ function MarketplaceApp() {
       return;
     }
     const token = await firebaseUser.getIdToken();
-    const response = await fetch('/api/whop/booking-checkout', {
+    const response = await fetch('/api/whop/release-booking-payout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ bookingId }),
     });
-    const data = await response.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
-    if (!response.ok || !data.checkoutUrl) throw new Error(data.error || 'Could not start Whop checkout.');
-    window.location.assign(data.checkoutUrl);
+    const data = await response.json().catch(() => ({})) as { status?: string; reason?: string; error?: string };
+    if (!response.ok) throw new Error(data.error || 'Could not release booking payout.');
+    window.alert(data.status === 'simulated'
+      ? 'Completion recorded. Payout is in safe simulation mode; no money was transferred.'
+      : data.status === 'settled'
+        ? 'Booking completed and provider payout settled.'
+        : data.reason || 'Booking completed. Payout status: ' + (data.status || 'processing'));
   };
 
   const handleUpdateBookingStatus = async (
