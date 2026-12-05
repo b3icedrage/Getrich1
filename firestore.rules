@@ -236,7 +236,7 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'headline', 'bio', 'category', 'serviceMode',
-              'location', 'hourlyRate', 'skills', 'availability',
+              'location', 'locationLat', 'locationLng', 'hourlyRate', 'skills', 'availability',
               'avatarUrl', 'whopPlanTier', 'isActive', 'updatedAt'
             ])
           )

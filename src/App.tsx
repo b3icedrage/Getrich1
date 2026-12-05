@@ -795,6 +795,10 @@ function MarketplaceApp() {
     whopCheckoutId: string;
   }) => {
     const plan = SUBSCRIPTION_PLANS[params.planId];
+    // Billing period is 30 days (see SUBSCRIPTION_PLANS / Whop variant config).
+    // Derive the period end from the activation time instead of a hardcoded date,
+    // otherwise every plan activated after that date is immediately "expired".
+    const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     const nextSub: WhopSubscription = {
       userId: activeUserId,
       planId: params.planId,
@@ -802,7 +806,7 @@ function MarketplaceApp() {
       whopCheckoutId: params.whopCheckoutId,
       status: 'active',
       monthlyPriceCents: plan.monthlyPriceCents,
-      currentPeriodEnd: '2027-01-03',
+      currentPeriodEnd: periodEnd.toISOString().slice(0, 10),
     };
 
     if (firebaseUser) {

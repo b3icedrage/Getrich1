@@ -28,7 +28,7 @@ async function startServer() {
 
   // Webhook endpoint needs raw body before express.json()
   app.post(
-    '/api/whop/webhooks',
+    '/api/whop/webhook',
     express.raw({ type: 'application/json' }),
     (req, res) => {
       const secret = process.env.WHOP_WEBHOOK_SECRET?.trim() ?? '';
