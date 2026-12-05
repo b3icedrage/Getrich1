@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Star, Calendar, ShieldCheck, ExternalLink } from 'lucide-react';
+import { X, Star, Calendar, ShieldCheck, ExternalLink, BadgeCheck } from 'lucide-react';
 import {
   calculateBookingPricing,
   formatCurrencyCents,
@@ -196,6 +196,7 @@ export function ProviderDetailModal({
                 >
                   {provider.fullName}
                 </h2>
+                {provider.isVerified === true && <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-400/10 px-2.5 py-1 text-[10px] font-bold text-indigo-200"><BadgeCheck className="h-3 w-3"/>Identity verified</span>}
                 <p className="text-sm font-medium text-slate-300 mt-0.5">
                   {provider.headline}
                 </p>
