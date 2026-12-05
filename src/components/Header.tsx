@@ -42,7 +42,7 @@ export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, unreadNo
           </nav>
           <div className="flex items-center gap-2">
             {isSignedIn ? (
-              <button type="button" onClick={onSignOut} className="hidden rounded-full border border-white/10 px-3.5 py-2 text-xs font-semibold text-[#B2C4C0] hover:bg-white/5 sm:inline-flex">Sign out</button>
+              <button type="button" onClick={onSignOut} className="inline-flex rounded-full border border-white/15 px-3 py-2 text-[11px] font-semibold text-white hover:bg-white/10 sm:px-3.5 sm:text-xs">Sign out</button>
             ) : (
               <button type="button" onClick={onOpenSignIn} className="rounded-full bg-emerald-400 px-4 py-2.5 text-xs font-bold text-[#06251D] hover:bg-emerald-300">Sign in</button>
             )}
