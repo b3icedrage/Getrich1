@@ -898,6 +898,7 @@ function MarketplaceApp() {
         onNavigate={handleNavigate}
         isSignedIn={isSignedIn}
         hasProfile={Boolean(currentUserProfile)}
+        isAdmin={isAdmin}
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
         searchQuery={filters.query}
