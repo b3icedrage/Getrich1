@@ -3,11 +3,11 @@ import { BadgeCheck, CreditCard, LockKeyhole, ShieldCheck, Sparkles, Wallet } fr
 
 export function TrustSidebar() {
   return (
-    <aside aria-labelledby="guildwork-guarantee-title" className="h-fit rounded-[26px] border border-emerald-500/30 bg-[linear-gradient(145deg,#0F292E,#131B2E)] p-5 shadow-2xl shadow-black/20 sm:p-6">
+    <aside aria-labelledby="oryveka-guarantee-title" className="h-fit rounded-[26px] border border-emerald-500/30 bg-[linear-gradient(145deg,#0F292E,#131B2E)] p-5 shadow-2xl shadow-black/20 sm:p-6">
       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-emerald-300">
-        <ShieldCheck className="h-4 w-4" /> Guildwork trust
+        <ShieldCheck className="h-4 w-4" /> Oryveka trust
       </div>
-      <h2 id="guildwork-guarantee-title" className="mt-3 text-xl font-extrabold leading-tight text-white">Book with more confidence.</h2>
+      <h2 id="oryveka-guarantee-title" className="mt-3 text-xl font-extrabold leading-tight text-white">Book with more confidence.</h2>
       <p className="mt-2 text-xs leading-5 text-white/65">Checkout and payment status are handled through Whop. Always review the checkout terms and the provider’s agreed scope before paying.</p>
 
       <div className="mt-5 space-y-3">
