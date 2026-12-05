@@ -283,7 +283,7 @@ service cloud.firestore {
           (
             existing().status == 'paid_in_escrow'
             && existing().providerOwnerId == request.auth.uid
-            && incoming().status in ['confirmed', 'cancelled']
+            && incoming().status == 'confirmed'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
             && incoming().updatedAt == request.time
           ) ||
