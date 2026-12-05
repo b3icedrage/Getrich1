@@ -15,6 +15,7 @@ interface DirectoryViewProps {
   filteredProviders: ProviderProfile[];
   filters: DirectoryFilters;
   onFiltersChange: (next: DirectoryFilters) => void;
+  onUserLocationDetected: (lat: number, lng: number) => void;
   onSelectProvider: (provider: ProviderProfile) => void;
   onBecomePro: () => void;
 }
@@ -27,9 +28,21 @@ export function DirectoryView({
   filteredProviders,
   filters,
   onFiltersChange,
+  onUserLocationDetected,
   onSelectProvider,
   onBecomePro,
 }: DirectoryViewProps) {
+  const handleFiltersChange = (next: DirectoryFilters) => {
+    onFiltersChange(next);
+    if (next.serviceMode === 'physical' && !Number.isFinite(next.userLat) && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => onUserLocationDetected(position.coords.latitude, position.coords.longitude),
+        () => { /* Manual area search remains available when permission is denied. */ },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      );
+    }
+  };
+
   const resetFilters = () => onFiltersChange({
     query: '',
     location: '',
@@ -56,7 +69,7 @@ export function DirectoryView({
 
   return (
     <div className="min-h-screen bg-guild-950 pb-16 text-white">
-      <MarketplaceHero filters={filters} onFiltersChange={onFiltersChange} providerCount={providers.filter((provider) => provider.isActive).length} />
+      <MarketplaceHero filters={filters} onFiltersChange={handleFiltersChange} providerCount={providers.filter((provider) => provider.isActive).length} />
 
       <section aria-label="Explore service types" className="mx-auto max-w-[1240px] px-5 py-12 sm:px-8 sm:py-16">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
@@ -67,14 +80,14 @@ export function DirectoryView({
           <button type="button" onClick={() => setCategory('All')} className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">Browse all services →</button>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'online', category: 'All' })} className={`group rounded-3xl border p-6 text-left transition-all hover:-translate-y-1 hover:shadow-xl ${filters.serviceMode === 'online' ? 'border-emerald-400/60 bg-emerald-400/10' : 'border-guild-700 bg-guild-900 hover:border-emerald-400/35'}`}>
+          <button type="button" onClick={() => handleFiltersChange({ ...filters, serviceMode: 'online', location: '', userLat: undefined, userLng: undefined, category: 'All' })} className={`group rounded-3xl border p-6 text-left transition-all hover:-translate-y-1 hover:shadow-xl ${filters.serviceMode === 'online' ? 'border-emerald-400/60 bg-emerald-400/10' : 'border-guild-700 bg-guild-900 hover:border-emerald-400/35'}`}>
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300"><Globe2 className="h-5 w-5" /></span>
             <span className="mt-5 block text-lg font-bold text-white">Digital &amp; Remote</span>
             <span className="mt-2 block max-w-md text-sm leading-6 text-guild-400">Hire designers, developers, marketers, consultants and other specialists who can work from anywhere.</span>
             <span className="mt-5 block text-xs font-bold text-emerald-300">Explore remote services →</span>
             <span className="mt-5 flex flex-wrap gap-2">{DIGITAL_CATEGORIES.map((category) => <span key={category} onClick={(event) => { event.stopPropagation(); setCategory(category); }} className="rounded-full border border-guild-700 bg-guild-950/80 px-2.5 py-1 text-[11px] text-guild-400">{category}</span>)}</span>
           </button>
-          <button type="button" onClick={() => onFiltersChange({ ...filters, serviceMode: 'physical', category: 'All' })} className={`group rounded-3xl border p-6 text-left transition-all hover:-translate-y-1 hover:shadow-xl ${filters.serviceMode === 'physical' ? 'border-emerald-400/60 bg-emerald-400/10' : 'border-guild-700 bg-guild-900 hover:border-emerald-400/35'}`}>
+          <button type="button" onClick={() => handleFiltersChange({ ...filters, serviceMode: 'physical', location: '', category: 'All' })} className={`group rounded-3xl border p-6 text-left transition-all hover:-translate-y-1 hover:shadow-xl ${filters.serviceMode === 'physical' ? 'border-emerald-400/60 bg-emerald-400/10' : 'border-guild-700 bg-guild-900 hover:border-emerald-400/35'}`}>
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300"><MapPinned className="h-5 w-5" /></span>
             <span className="mt-5 block text-lg font-bold text-white">In-Person &amp; Local</span>
             <span className="mt-2 block max-w-md text-sm leading-6 text-guild-400">Find tradespeople, home services, coaches and local professionals who can come to you.</span>
@@ -90,7 +103,7 @@ export function DirectoryView({
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Guildwork directory</p>
             <h2 id="directory-heading" className="mt-2 text-2xl font-bold tracking-tight text-white">Browse available professionals</h2>
           </div>
-          <p className="text-xs text-guild-400">{filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
+          <p className="text-xs text-guild-400">{filters.serviceMode === 'physical' && Number.isFinite(filters.userLat) ? 'Nearby providers · within 30 km' : filters.serviceMode === 'online' ? 'Worldwide online providers' : ''} {filteredProviders.length} matching {filteredProviders.length === 1 ? 'provider' : 'providers'}</p>
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -102,7 +115,7 @@ export function DirectoryView({
           </div>
           <div className="mt-4 grid gap-3 border-t border-guild-700 pt-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-xs font-semibold text-guild-400">Delivery
-              <select value={filters.serviceMode} onChange={(event) => onFiltersChange({ ...filters, serviceMode: event.target.value as DirectoryFilters['serviceMode'] })} className="mt-1.5 w-full rounded-xl border border-guild-700 bg-guild-950 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
+              <select value={filters.serviceMode} onChange={(event) => handleFiltersChange({ ...filters, serviceMode: event.target.value as DirectoryFilters['serviceMode'], ...(event.target.value === 'online' ? { location: '', userLat: undefined, userLng: undefined } : {}) })} className="mt-1.5 w-full rounded-xl border border-guild-700 bg-guild-950 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
                 <option value="all">Online and local</option><option value="online">Online / Remote</option><option value="physical">In-person / Local</option>
               </select>
             </label>
