@@ -11,6 +11,7 @@ interface AccountDrawerProps {
   displayName: string;
   planId: WhopPlanId;
   isAdmin?: boolean;
+  isSeller?: boolean;
   onClose: () => void;
   onNavigate: (route: AccountRoute) => void;
   onSendVerification: () => Promise<void>;
@@ -20,7 +21,7 @@ interface AccountDrawerProps {
 const tierNames: Record<WhopPlanId, string> = { starter: 'Starter', pro: 'Pro Member', studio: 'Studio Team' };
 const feeLabels: Record<WhopPlanId, string> = { starter: '8% Fee', pro: '2% Fee', studio: '0% Fee' };
 
-export function AccountDrawer({ open, user, displayName, planId, isAdmin = false, onClose, onNavigate, onSendVerification, onSignOut }: AccountDrawerProps) {
+export function AccountDrawer({ open, user, displayName, planId, isAdmin = false, isSeller = false, onClose, onNavigate, onSendVerification, onSignOut }: AccountDrawerProps) {
   const [sending, setSending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState('');
@@ -61,7 +62,7 @@ export function AccountDrawer({ open, user, displayName, planId, isAdmin = false
           </div>
           <nav className="space-y-1 px-2 py-4">
             <button onClick={() => navigate('bookings')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><CalendarDays className="h-5 w-5 text-slate-500" />My Bookings</button>
-            <button onClick={() => navigate('payouts')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><Wallet className="h-5 w-5 text-slate-500" />Provider Studio &amp; Payouts</button>
+            {isSeller && <button onClick={() => navigate('payouts')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><Wallet className="h-5 w-5 text-slate-500" />Provider Studio &amp; Payouts</button>}
             <button onClick={() => navigate('legal')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><FileText className="h-5 w-5 text-slate-500" />Legal &amp; Payment Policy</button>
             {isAdmin && <button onClick={() => navigate('admin')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"><ShieldCheck className="h-5 w-5 text-slate-500" />Admin Console</button>}
           </nav>
