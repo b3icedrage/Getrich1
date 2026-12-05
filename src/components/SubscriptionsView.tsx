@@ -64,21 +64,23 @@ export function SubscriptionsView({
         checkoutUrl?: string;
       };
 
-      if (planId === 'starter' || session.status === 'paid') {
+      // Starter is a free tier, so activate it without sending the user
+      // through a paid checkout. Paid tiers must go straight to Whop's
+      // hosted checkout page as soon as the session has been created.
+      if (planId === 'starter' && session.status === 'paid') {
         await onActivatePlan({
           planId,
           whopMembershipId: session.membershipId,
           whopCheckoutId: session.checkoutId,
         });
-      } else {
-        setPendingCheckout({
-          planId,
-          checkoutId: session.checkoutId,
-          membershipId: session.membershipId,
-          amountCents: session.amountCents,
-          checkoutUrl: session.checkoutUrl,
-        });
+        return;
       }
+
+      if (!session.checkoutUrl || !session.checkoutUrl.startsWith('https://')) {
+        throw new Error('Whop did not return a secure checkout URL. Please try again.');
+      }
+
+      window.location.assign(session.checkoutUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Subscription error');
     } finally {
