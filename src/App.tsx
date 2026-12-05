@@ -878,7 +878,7 @@ function MarketplaceApp() {
   };
 
   if (!authReady) {
-    return <div className="min-h-screen flex items-center justify-center bg-guild-950 text-guild-100">Loading Oryveka\u2026</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-guild-950 text-guild-100">Loading Oryveka…</div>;
   }
 
   if (!firebaseUser) {
@@ -995,7 +995,7 @@ function MarketplaceApp() {
 
       <footer className="border-t border-guild-800 bg-guild-950">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-6 py-6 text-xs text-guild-500 sm:flex-row">
-          <span>Oryveka \u00b7 Online &amp; Physical Service Marketplace</span>
+          <span>Oryveka · Online &amp; Physical Service Marketplace</span>
           <div className="flex items-center gap-6">
             <button
               type="button"
