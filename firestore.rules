@@ -230,12 +230,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isValidId(providerId)
         && isVerifiedUser()
-        && isSeller()
         && isValidProvider(incoming())
         && (
           isAdmin() ||
           (
-            existing().ownerId == request.auth.uid
+            isSeller()
+            && existing().ownerId == request.auth.uid
             && incoming().id == existing().id
             && incoming().ownerId == existing().ownerId
             && incoming().completedBookings == existing().completedBookings
