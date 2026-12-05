@@ -79,5 +79,5 @@ export async function verifySellerRequest(req: any) {
     throw new FirebaseRequestAuthError(403, 'Complete your professional seller profile before connecting or managing payouts.');
   }
 
-  return { user, providerRef, providerData };
+  return { user, providerRef, providerData: providerData! };
 }
