@@ -68,7 +68,8 @@ const DEFAULT_SUBSCRIPTION: WhopSubscription = {
 };
 
 function MarketplaceApp() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('directory');
+  const getInitialTab = (): ActiveTab => window.location.pathname === '/services/online' ? 'onlineServices' : window.location.pathname === '/services/local' ? 'localServices' : 'directory';
+  const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [previewUser, setPreviewUser] = useState<PreviewUser | null>(null);
@@ -102,10 +103,10 @@ function MarketplaceApp() {
       });
       return;
     }
-    if (activeTab === 'directory') {
+    if (activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') {
       applyPageSeo({
-        title: 'Oryveka | Find Online and Local Services',
-        description: 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Oryveka.',
+        title: activeTab === 'onlineServices' ? 'Find Online Services | Oryveka' : activeTab === 'localServices' ? 'Find Local Services | Oryveka' : 'Oryveka | Find Online and Local Services',
+        description: activeTab === 'onlineServices' ? 'Hire skilled professionals for online services worldwide on Oryveka.' : activeTab === 'localServices' ? 'Find trusted local and in-person professionals on Oryveka.' : 'Find and hire professionals for digital, remote, in-person and local services. Browse provider profiles and compare prices on Oryveka.',
       });
     } else {
       applyPageSeo({
@@ -114,6 +115,15 @@ function MarketplaceApp() {
       });
     }
   }, [activeTab, selectedProvider]);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const path = window.location.pathname;
+      setActiveTab(path === '/services/online' ? 'onlineServices' : path === '/services/local' ? 'localServices' : 'directory');
+    };
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
 
   // Public listing metadata is updated here; server-rendered route metadata is a separate migration.
   // Check server Whop health/config
@@ -421,7 +431,15 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
+    const route = tab === 'onlineServices' ? '/services/online' : tab === 'localServices' ? '/services/local' : '/';
+    if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleOpenServices = (mode: 'online' | 'physical') => {
+    setFilters((prev) => ({ ...prev, serviceMode: mode, category: 'All', ...(mode === 'online' ? { location: '', userLat: undefined, userLng: undefined } : {}) }));
+    handleNavigate(mode === 'online' ? 'onlineServices' : 'localServices');
   };
 
   const handleSaveProfile = async (profileData: {
@@ -792,7 +810,7 @@ function MarketplaceApp() {
       />
 
       <main className="flex-1">
-        {activeTab === 'directory' && (
+        {(activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
           <DirectoryView
             providers={allProviders}
             filteredProviders={filteredProviders}
@@ -801,6 +819,9 @@ function MarketplaceApp() {
             onUserLocationDetected={(lat, lng) => setFilters((prev) => ({ ...prev, userLat: lat, userLng: lng, location: '' }))}
             onSelectProvider={(p) => setSelectedProvider(p)}
             onBecomePro={() => handleNavigate('profile')}
+            pageMode={activeTab === 'onlineServices' ? 'online' : activeTab === 'localServices' ? 'local' : 'home'}
+            onNavigateHome={() => handleNavigate('directory')}
+            onOpenServices={handleOpenServices}
           />
         )}
 
