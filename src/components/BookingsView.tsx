@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookingDeliverables } from './BookingDeliverables';
+import { EscrowCheckoutModal } from './EscrowCheckoutModal';
 import {
   formatCurrencyCents,
   type BookingStatus,
@@ -29,6 +30,7 @@ export function BookingsView({
 }: BookingsViewProps) {
   const [filterTab, setFilterTab] = useState<BookingFilterTab>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [checkoutBooking, setCheckoutBooking] = useState<ServiceBooking | null>(null);
 
   const filteredBookings = bookings.filter((b) => {
     if (filterTab === 'upcoming') return b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivered';
@@ -192,7 +194,7 @@ export function BookingsView({
                                 disabled={busyId === booking.id}
                                 onClick={async () => {
                                   setBusyId(booking.id);
-                                  try { await onApproveAndPay(booking.id); }
+                                  try { setCheckoutBooking(booking); }
                                   finally { setBusyId(null); }
                                 }}
                                 className="mt-2 rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
@@ -255,6 +257,20 @@ export function BookingsView({
           </div>
         </div>
       )}
+      <EscrowCheckoutModal
+        open={Boolean(checkoutBooking)}
+        amountCents={checkoutBooking?.totalCents ?? 0}
+        serviceTotalCents={checkoutBooking?.subtotalCents ?? 0}
+        platformFeeCents={checkoutBooking?.platformFeeCents ?? 0}
+        serviceLabel={checkoutBooking?.taskSummary ?? 'Service booking'}
+        onClose={() => setCheckoutBooking(null)}
+        onConfirm={async () => {
+          if (!checkoutBooking) return;
+          setBusyId(checkoutBooking.id);
+          try { await onApproveAndPay(checkoutBooking.id); }
+          finally { setBusyId(null); }
+        }}
+      />
     </section>
   );
 }
