@@ -28,9 +28,9 @@ export default async function handler(req: any, res: any) {
     }
 
     const provider = snapshot.data()!;
-    const name = String(provider.fullName ?? 'Guildwork professional');
+    const name = String(provider.fullName ?? 'Oryveka professional');
     const headline = String(provider.headline ?? 'Professional services');
-    const bio = String(provider.bio ?? 'Discover this professional on Guildwork.');
+    const bio = String(provider.bio ?? 'Discover this professional on Oryveka.');
     const category = String(provider.category ?? 'Professional services');
     const location = String(provider.location ?? 'Location available on request');
     const mode = String(provider.serviceMode ?? 'online');
@@ -38,8 +38,8 @@ export default async function handler(req: any, res: any) {
     const skills: string[] = Array.isArray(provider.skills) ? provider.skills.map((skill: unknown) => String(skill)).slice(0, 12) : [];
     const avatarUrl = typeof provider.avatarUrl === 'string' && /^https:\/\//i.test(provider.avatarUrl)
       ? provider.avatarUrl : '';
-    const title = `${headline} | ${name} | Guildwork`;
-    const description = `${headline}. ${category} services by ${name} in ${location}. Discover and book on Guildwork.`.slice(0, 160);
+    const title = `${headline} | ${name} | Oryveka`;
+    const description = `${headline}. ${category} services by ${name} in ${location}. Discover and book on Oryveka.`.slice(0, 160);
     const canonical = `https://getrich1.vercel.app/services/${slugify(headline)}--${providerId}`;
     const bookingUrl = `https://getrich1.vercel.app/?provider=${encodeURIComponent(providerId)}`;
     const jsonLd = {
@@ -64,7 +64,7 @@ export default async function handler(req: any, res: any) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(canonical)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Guildwork">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Oryveka">
 <meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${escapeHtml(canonical)}">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(title)}">
@@ -84,7 +84,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.12;letter-spacing:-.04em;margin:
 footer{font-size:12px;color:#71717a;margin-top:28px}
 </style></head>
 <body><main class="wrap">
-<nav><a href="/">Guildwork</a> / Service profile</nav>
+<nav><a href="/">Oryveka</a> / Service profile</nav>
 <article>
 <div class="profile">${avatarUrl ? `<img class="avatar" src="${escapeHtml(avatarUrl)}" alt="">` : ''}
 <div><div class="eyebrow">${escapeHtml(category)}</div><strong>${escapeHtml(name)}</strong><div class="muted">${escapeHtml(location)}</div></div></div>
@@ -96,7 +96,7 @@ ${skills.length ? `<h2>Skills</h2><div>${skills.map((skill) => `<span class="pil
 ${Number.isFinite(rate) && rate > 0 ? `<p class="rate">From $${rate.toLocaleString('en-US')} / hour</p>` : ''}
 <a class="cta" href="${escapeHtml(bookingUrl)}">View profile &amp; request a booking</a>
 </article>
-<footer>Guildwork connects customers with online and local professionals. Confirm scope, price and availability before booking.</footer>
+<footer>Oryveka connects customers with online and local professionals. Confirm scope, price and availability before booking.</footer>
 </main></body></html>`);
   } catch (error) {
     console.error('Public service page rendering failed:', error);
