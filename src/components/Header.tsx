@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, CalendarDays, Compass, Home, Sparkles, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, Compass, CreditCard, Home, Sparkles, UserRound } from 'lucide-react';
 
 export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
 
@@ -19,6 +19,7 @@ export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, unreadNo
     { id: 'home' as ActiveTab, label: 'Home', Icon: Home },
     { id: 'directory' as ActiveTab, label: 'Explore', Icon: Compass },
     { id: 'bookings' as ActiveTab, label: 'Bookings', Icon: CalendarDays },
+    { id: 'subscriptions' as ActiveTab, label: 'Plans', Icon: CreditCard },
     { id: 'notifications' as ActiveTab, label: 'Activity', Icon: Bell },
     { id: 'profile' as ActiveTab, label: 'Profile', Icon: UserRound },
   ];
@@ -50,12 +51,12 @@ export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, unreadNo
         </div>
       </header>
 
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B151A]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B151A]/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-xl md:hidden">
+        <div className="mx-auto grid max-w-lg grid-cols-6">
           {navItems.map(({ id, label, Icon }) => (
             <button key={id} type="button" onClick={() => onNavigate(id)} aria-label={label} aria-current={activeTab === id ? 'page' : undefined} className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${activeTab === id ? 'text-emerald-300' : 'text-[#829995]'}`}>
               <span className="relative">
-                <Icon className={`h-[21px] w-[21px] ${activeTab === id ? 'stroke-[2.5]' : ''}`} />
+                <Icon className={`h-[20px] w-[20px] ${activeTab === id ? 'stroke-[2.5]' : ''}`} />
                 {id === 'notifications' && unreadNotifications > 0 && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#0B151A]" />}
               </span>
               <span>{label}</span>
