@@ -249,7 +249,7 @@ function MarketplaceApp() {
           providerAvatar: typeof d.providerAvatar === 'string' ? d.providerAvatar : undefined,
         });
       });
-      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      items.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
       setReviews(items);
     }, (error) => {
       console.warn('Customer reviews could not be loaded.', error);
