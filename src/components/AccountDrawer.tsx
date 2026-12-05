@@ -41,8 +41,8 @@ export function AccountDrawer({ open, user, displayName, planId, isAdmin = false
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/40 backdrop-blur-[2px]" onClick={onClose}>
-      <aside role="dialog" aria-modal="true" aria-label="Account menu" onClick={(event) => event.stopPropagation()} className="ml-auto flex h-full w-[85vw] max-w-sm flex-col justify-between overflow-y-auto bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/40 backdrop-blur-[2px] md:bg-transparent md:backdrop-blur-0" onClick={onClose}>
+      <aside role="dialog" aria-modal="true" aria-label="Account menu" onClick={(event) => event.stopPropagation()} className="flex h-full w-[85vw] max-w-sm flex-col justify-between overflow-y-auto bg-white shadow-2xl md:mr-4 md:mt-16 md:h-auto md:max-h-[calc(100vh-5rem)] md:w-80 md:rounded-xl md:border md:border-slate-200 md:shadow-xl">
         <div>
           <div className="border-b border-slate-100 p-5">
             <div className="flex items-start justify-between gap-3">
