@@ -4,8 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.oryveka.marketplace',
   appName: 'Oryveka',
   webDir: 'dist',
-  // This first APK is an online wrapper for the existing production app.
-  // It keeps Firebase and Vercel API routes working without duplicating backend logic.
+  // Android wrapper points to the live production site; the APK needs internet.
   server: {
     url: 'https://getrich1.vercel.app',
     cleartext: false,
