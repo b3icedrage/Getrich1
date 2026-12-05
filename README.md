@@ -9,14 +9,15 @@ Getrich1 is a service marketplace with buyer requests, seller acceptance, work d
 - Sellers can upload multiple delivery files to private Firebase Storage.
 - Buyer downloads are blocked by Storage Rules until the booking is paid.
 - Delivery access expires after 72 hours; Storage Rules enforce the cutoff, while Vercel's Hobby plan runs physical cleanup daily, so object deletion can lag the access cutoff by up to 24 hours.
-- Because Firebase Storage Rules can read only the default Firestore database when multiple databases are active, a server-only `storageBookings` authorization mirror is maintained in the default database. The marketplace's main data remains in its named Firestore database.
+- Storage Rules consult a server-only `storageBookings` authorization mirror in the default Firestore database. Marketplace records are stored in the configured named Firestore database.
 - Buyer checkout is created only after a seller submits work.
-- The server verifies the Whop payment against the booking and then attempts an idempotent transfer to the seller's connected Whop account.
+- The server verifies Whop payments against the booking before marking the booking paid and attempting an idempotent transfer to the seller's connected Whop account.
 - Seller onboarding uses Whop connected accounts and embedded identity/payout components.
+- The Vercel webhook route and local Express webhook route both delegate to the same payment-processing handler at `/api/whop/webhook`.
 
 ## Required production configuration
 
-The app's public Firebase client configuration and Whop checkout credentials already exist in Vercel. The new server-only workflows also require:
+The app's public Firebase client configuration and Whop checkout credentials already exist in Vercel. The server-side workflows also require:
 
 ### Vercel environment variables
 
@@ -24,20 +25,20 @@ Add these under Project → Settings → Environment Variables (Production):
 
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — the full JSON private-key file for a dedicated Firebase service account. Store it as **Sensitive**. Never put it in client-side `VITE_*` variables.
 - `FIREBASE_PROJECT_ID` — Firebase project ID.
-- `FIREBASE_STORAGE_BUCKET` — the exact Firebase Storage bucket name (already configured in the project).
-- `FIREBASE_DATABASE_ID` — Firestore database ID; defaults to `ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72`.
-- `CRON_SECRET` — a random secret used by the scheduled 72-hour cleanup endpoint (already configured in Vercel).
+- `FIREBASE_STORAGE_BUCKET` — the exact Firebase Storage bucket name.
+- `FIREBASE_DATABASE_ID` — marketplace Firestore database ID; defaults to `ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72`.
+- `CRON_SECRET` — a random secret used by the scheduled 72-hour cleanup endpoint.
 
-The Firebase service account needs permission to verify Firebase ID tokens, read/write both the named marketplace database and the default authorization-mirror database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles. The Firebase project must also have a `(default)` Firestore database provisioned; the app's marketplace database is a separate named database. On first Storage Rules deployment, approve Firebase's prompt to enable Storage Rules access to Firestore.
+The Firebase service account needs permission to verify Firebase ID tokens, read/write both the named marketplace database and the default authorization-mirror database, delete expired Storage objects, and deploy Firestore/Storage rules. Use a dedicated service account and least-privilege IAM roles. The Firebase project must have both the named marketplace database and a `(default)` Firestore database provisioned. On first Storage Rules deployment, approve Firebase's prompt to enable Storage Rules access to Firestore.
 
 ### GitHub Actions secrets for publishing Firebase rules
 
-The workflow `.github/workflows/firebase-rules.yml` is manual. Add these repository Actions secrets:
+The workflow `.github/workflows/firebase-rules.yml` deploys both Firestore database rule files and Storage Rules when relevant files are pushed to `main`. It can also be run manually from **Actions → Deploy Firebase security rules → Run workflow**. Add these repository Actions secrets:
 
-- `FIREBASE_SERVICE_ACCOUNT_JSON` — same service-account JSON.
-- `FIREBASE_PROJECT_ID` — Firebase project ID.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` — the service-account JSON.
+- `FIREBASE_PROJECT_ID` — Firebase project ID (the workflow falls back to `getrich1-bde92` if omitted).
 
-Then run **Actions → Deploy Firebase security rules → Run workflow**. The rule files in this repository are not active in Firebase until that workflow succeeds.
+The Firebase rule files are not active in Firebase until the workflow succeeds.
 
 ### Whop permissions and webhook
 
@@ -47,7 +48,7 @@ Configure a Whop webhook to send `payment.succeeded` events to:
 
 `https://getrich1.vercel.app/api/whop/webhook`
 
-Set the corresponding signing secret as `WHOP_WEBHOOK_SECRET` in Vercel. The webhook allows payment recovery if the buyer closes the browser before returning from checkout.
+Set the corresponding signing secret as `WHOP_WEBHOOK_SECRET` in Vercel. The webhook verifies the signed event, retrieves the payment directly from Whop, checks the company, amount, currency and checkout reference against the booking, then updates the authorization mirror and invokes the idempotent seller-transfer workflow.
 
 ## Important payment semantics
 
@@ -56,4 +57,5 @@ The server transfers the seller's service amount (booking subtotal) to the selle
 ## Local checks
 
 - `bun run build` builds the browser app.
-- Firebase security rules must be deployed separately using the workflow above.
+- `bun run test` runs the Whop signature/payload tests and static checks for the active Firestore and Storage rule configuration.
+- Firebase security rules deploy through the GitHub Actions workflow; they are not deployed by the app build.
