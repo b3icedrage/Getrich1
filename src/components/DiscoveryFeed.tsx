@@ -105,7 +105,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-900">{provider.headline}</p>
                   <p className="mt-1 text-xs text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
                 </div>
-                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"><ShieldCheck className="h-4 w-4" />Whop Checkout Available</span></div>
+                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700"><ShieldCheck className="h-4 w-4" />Whop Checkout Available</span></div>
               </button>
             );
           })}
