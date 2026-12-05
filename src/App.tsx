@@ -39,6 +39,7 @@ import { ProviderDetailModal } from './components/ProviderDetailModal';
 import { BookingsView } from './components/BookingsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
+import { MarketplaceOperations } from './components/MarketplaceOperations';
 import { applyPageSeo } from './utils/seo';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
@@ -849,6 +850,16 @@ function MarketplaceApp() {
     }
   };
 
+  const handleSetProviderActive = async (providerId: string, active: boolean) => {
+    if (!firebaseUser || !isAdmin) throw new Error('Administrator access is required.');
+    await updateDoc(doc(db, 'providers', providerId), { isActive: active, updatedAt: serverTimestamp() });
+  };
+
+  const handleSetProviderVerified = async (providerId: string, verified: boolean) => {
+    if (!firebaseUser || !isAdmin) throw new Error('Administrator access is required.');
+    await updateDoc(doc(db, 'providers', providerId), { isVerified: verified, updatedAt: serverTimestamp() });
+  };
+
   const handleUpdateMembershipStatus = async (nextStatus: SubscriptionStatus) => {
     if (firebaseUser) {
       try {
@@ -952,6 +963,16 @@ function MarketplaceApp() {
             onMarkDelivered={handleSellerDelivered}
             onRetryPayout={handleRetryPayout}
             onUpgrade={() => handleNavigate('subscriptions')}
+          />
+        )}
+
+        {activeTab === 'admin' && (
+          <MarketplaceOperations
+            providers={allProviders}
+            bookings={bookings}
+            isAdmin={isAdmin}
+            onSetProviderActive={handleSetProviderActive}
+            onSetProviderVerified={handleSetProviderVerified}
           />
         )}
 
