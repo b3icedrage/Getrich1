@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { auth, collection, db, addDoc, onSnapshot, orderBy, query, serverTimestamp } from '../firebase';
+import { auth, collection, db, addDoc, doc, setDoc, onSnapshot, orderBy, query, serverTimestamp } from '../firebase';
 import type { ServiceBooking } from '../utils/marketplace';
 import { MessageCircle, Send, X } from 'lucide-react';
 
@@ -53,6 +53,15 @@ export function BookingChat({ booking, currentUserId, onClose }: BookingChatProp
         text: text.slice(0, 2000),
         createdAt: serverTimestamp(),
       });
+      const recipientId = currentUserId === booking.clientId ? booking.providerOwnerId : booking.clientId;
+      const notificationId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        await setDoc(doc(db, 'notifications', notificationId), {
+          id: notificationId, recipientId, bookingId: booking.id, type: 'message',
+          title: 'New booking message', message: `${auth.currentUser?.displayName || 'A member'} sent a message about: ${booking.taskSummary.slice(0, 90)}`.slice(0, 300),
+          read: false, createdAt: serverTimestamp(),
+        });
+      } catch (notificationError) { console.warn('Message sent; notification could not be created.', notificationError); }
       setDraft('');
     } catch {
       setError('Message not sent. Verify your email and try again.');
