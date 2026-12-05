@@ -182,7 +182,7 @@ export function BookingsView({
                         </span>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
-                        {!booking.providerId.startsWith('seed_') && !currentUserId.startsWith('preview_') && (
+                        {!booking.providerId.startsWith('seed_') && !currentUserId.startsWith('preview_') && currentUserId !== 'demo_user' && (
                           <button type="button" onClick={() => setChatBooking(booking)} className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/20">Message</button>
                         )}
                         {(booking.status === 'confirmed' || booking.status === 'delivered' || booking.status === 'completed' || booking.paymentStatus === 'paid') && (
