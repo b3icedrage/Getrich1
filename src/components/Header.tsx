@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, CalendarDays, Compass, Home, Bell, Sparkles, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, Compass, Home, Sparkles, UserRound } from 'lucide-react';
 
 export type ActiveTab = 'home' | 'directory' | 'onlineServices' | 'localServices' | 'bookings' | 'notifications' | 'payouts' | 'profile' | 'subscriptions';
 
