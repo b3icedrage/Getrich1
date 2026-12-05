@@ -35,7 +35,8 @@ async function handlePaymentSucceeded(event: WhopEvent) {
     status?: string; substatus?: string; currency?: string;
     amount_charged?: { amount?: string | number; currency?: string };
     refunded_amount?: { amount?: string | number } | null; auto_refunded?: boolean;
-    membership?: { id?: string };
+    membership?: { id?: string; current_period_end?: string };
+    metadata?: Record<string, string>;
   };
   if (payment.account_id !== platformId || payment.status !== 'paid' || payment.substatus !== 'succeeded' ||
       payment.auto_refunded === true || Math.abs(Number(payment.refunded_amount?.amount ?? 0)) > 0) return;
@@ -87,18 +88,33 @@ async function handlePaymentSucceeded(event: WhopEvent) {
   const user = userQuery.docs[0].data();
   const tier = user.pendingWhopTier === 'studio' ? 'studio' : user.pendingWhopTier === 'pro' ? 'pro' : 'starter';
   const maxSkills = tier === 'starter' ? 6 : 12;
+  const membershipId = String(payment.membership?.id ?? user.whopMembershipId ?? '');
+  const now = new Date();
+  const periodEnd = String(payment.membership?.current_period_end ?? '');
+  const planPrice = tier === 'pro' ? 2900 : tier === 'studio' ? 7900 : 0;
   await userRef.set({
     tier,
     maxSkills,
-    whopMembershipId: String(payment.membership?.id ?? user.whopMembershipId ?? ''),
+    whopMembershipId: membershipId,
     pendingWhopCheckoutId: null,
     pendingWhopTier: null,
     subscriptionStatus: 'active',
-    updatedAt: new Date(),
+    updatedAt: now,
+  }, { merge: true });
+  await db.collection('subscriptions').doc(userQuery.docs[0].id).set({
+    userId: userQuery.docs[0].id,
+    planId: tier,
+    whopMembershipId: membershipId || checkoutId,
+    whopCheckoutId: checkoutId,
+    status: 'active',
+    monthlyPriceCents: planPrice,
+    currentPeriodEnd: periodEnd,
+    createdAt: now,
+    updatedAt: now,
   }, { merge: true });
   const providerRef = db.collection('providers').doc(userQuery.docs[0].id);
   const providerSnap = await providerRef.get();
-  if (providerSnap.exists) await providerRef.set({ whopPlanTier: tier, updatedAt: new Date() }, { merge: true });
+  if (providerSnap.exists) await providerRef.set({ whopPlanTier: tier, updatedAt: now }, { merge: true });
 }
 
 async function handleMembershipInvalid(event: WhopEvent) {
@@ -110,11 +126,19 @@ async function handleMembershipInvalid(event: WhopEvent) {
     if (!match.empty) userRef = match.docs[0].ref;
   }
   if (!userRef) return;
+  const now = new Date();
   await userRef.set({
     tier: 'starter',
     maxSkills: 6,
     subscriptionStatus: 'inactive',
-    updatedAt: new Date(),
+    updatedAt: now,
+  }, { merge: true });
+  await db.collection('subscriptions').doc(userRef.id).set({
+    userId: userRef.id,
+    planId: 'starter',
+    status: 'cancelled',
+    monthlyPriceCents: 0,
+    updatedAt: now,
   }, { merge: true });
   const providerRef = db.collection('providers').doc(userRef.id);
   const providerSnap = await providerRef.get();
