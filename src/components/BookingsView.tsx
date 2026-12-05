@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookingDeliverables } from './BookingDeliverables';
+import { BookingChat } from './BookingChat';
 import { EscrowCheckoutModal } from './EscrowCheckoutModal';
 import {
   formatCurrencyCents,
@@ -31,6 +32,7 @@ export function BookingsView({
   const [filterTab, setFilterTab] = useState<BookingFilterTab>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [checkoutBooking, setCheckoutBooking] = useState<ServiceBooking | null>(null);
+  const [chatBooking, setChatBooking] = useState<ServiceBooking | null>(null);
 
   const filteredBookings = bookings.filter((b) => {
     if (filterTab === 'upcoming') return b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivered';
@@ -180,6 +182,9 @@ export function BookingsView({
                         </span>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
+                        {!booking.providerId.startsWith('seed_') && !currentUserId.startsWith('preview_') && (
+                          <button type="button" onClick={() => setChatBooking(booking)} className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/20">Message</button>
+                        )}
                         {(booking.status === 'confirmed' || booking.status === 'delivered' || booking.status === 'completed' || booking.paymentStatus === 'paid') && (
                           <div className="min-w-[220px]">
                             <BookingDeliverables booking={booking} isSeller={isProvider} onSellerDelivered={onSellerDelivered} />
@@ -257,6 +262,7 @@ export function BookingsView({
           </div>
         </div>
       )}
+      {chatBooking && <BookingChat booking={chatBooking} currentUserId={currentUserId} onClose={() => setChatBooking(null)} />}
       <EscrowCheckoutModal
         open={Boolean(checkoutBooking)}
         amountCents={checkoutBooking?.totalCents ?? 0}
