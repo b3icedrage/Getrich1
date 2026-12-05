@@ -841,7 +841,7 @@ function MarketplaceApp() {
         onSignOut={handleSignOut}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 pb-16 md:pb-0">
         {activeTab === 'home' && <ReviewsHomeView reviews={reviews} onExplore={() => handleNavigate('directory')} />}
 
         {(activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
