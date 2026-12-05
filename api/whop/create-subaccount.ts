@@ -1,0 +1,21 @@
+import type { IncomingMessage } from 'node:http';
+import route from '../../server/whop-routes/seller/onboard.js';
+
+export const config = { api: { bodyParser: false } };
+
+async function parseBody(req: IncomingMessage & { body?: unknown }) {
+  if (req.body !== undefined) return;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  const raw = Buffer.concat(chunks).toString('utf8');
+  if (!raw) { req.body = {}; return; }
+  try { req.body = JSON.parse(raw); } catch { throw new Error('Invalid JSON request body.'); }
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method === 'POST') {
+    try { await parseBody(req); }
+    catch { return res.status(400).json({ error: 'Invalid JSON request body.' }); }
+  }
+  return route(req, res);
+}
