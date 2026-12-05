@@ -65,7 +65,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
         </div>
       </section>
 
-      <div className="sticky top-[57px] z-30 border-b border-slate-800 bg-[#0B111E]/95 backdrop-blur md:top-16 md:border-slate-200 md:bg-white/95">
+      <div className="sticky top-16 z-30 border-b border-slate-800 bg-[#0B111E]/95 backdrop-blur md:top-16 md:border-slate-200 md:bg-white/95">
         <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 md:pt-3">
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-slate-800 bg-[#131B2E] p-1 md:hidden">
             <button type="button" onClick={() => setMode('online')} aria-pressed={filters.serviceMode !== 'physical'} className={`rounded-full px-2 py-2 text-xs font-semibold transition ${filters.serviceMode !== 'physical' ? 'bg-emerald-500 text-slate-950 shadow-sm' : 'text-slate-400'}`}>Digital &amp; Remote</button>
