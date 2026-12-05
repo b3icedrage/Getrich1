@@ -74,7 +74,7 @@ service cloud.firestore {
         'id', 'ownerId', 'fullName', 'headline', 'bio', 'category',
         'serviceMode', 'location', 'hourlyRate', 'skills', 'availability',
         'avatarUrl', 'locationLat', 'locationLng', 'ratingCount', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
-        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady'
+        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady', 'isVerified', 'averageResponseHours'
       ])
       && isValidId(data.id)
       && isValidId(data.ownerId)
@@ -98,6 +98,8 @@ service cloud.firestore {
       && (!data.keys().hasAny(['locationLat']) || (data.locationLat is number && data.locationLat >= -90 && data.locationLat <= 90))
       && (!data.keys().hasAny(['locationLng']) || (data.locationLng is number && data.locationLng >= -180 && data.locationLng <= 180))
       && (!data.keys().hasAny(['ratingCount']) || (data.ratingCount is number && data.ratingCount >= 0))
+      && (!data.keys().hasAny(['isVerified']) || data.isVerified is bool)
+      && (!data.keys().hasAny(['averageResponseHours']) || (data.averageResponseHours is number && data.averageResponseHours >= 0 && data.averageResponseHours <= 8760))
       && data.whopPlanTier in ['starter', 'pro', 'studio']
       && data.completedBookings is number && data.completedBookings >= 0
       && data.rating is number && data.rating >= 0 && data.rating <= 5
@@ -208,7 +210,7 @@ service cloud.firestore {
 
     match /providers/{providerId} {
       allow get: if isValidId(providerId) && (existing().isActive == true || (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
-      allow list: if resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() || resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(providerId)
         && isVerifiedUser()
         && isValidProvider(incoming())
@@ -247,7 +249,7 @@ service cloud.firestore {
         && isSignedIn()
         && (existing().clientId == request.auth.uid || existing().providerOwnerId == request.auth.uid || isAdmin());
       allow list: if isSignedIn()
-        && (resource.data.clientId == request.auth.uid || resource.data.providerOwnerId == request.auth.uid);
+        && (isAdmin() || resource.data.clientId == request.auth.uid || resource.data.providerOwnerId == request.auth.uid);
       allow create: if isValidId(bookingId)
         && isVerifiedUser()
         && isValidBooking(incoming())
