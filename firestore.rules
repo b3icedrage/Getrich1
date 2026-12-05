@@ -74,7 +74,7 @@ service cloud.firestore {
         'id', 'ownerId', 'fullName', 'headline', 'bio', 'category',
         'serviceMode', 'location', 'hourlyRate', 'skills', 'availability',
         'avatarUrl', 'locationLat', 'locationLng', 'ratingCount', 'whopPlanTier', 'completedBookings', 'rating', 'isActive', 'createdAt', 'updatedAt',
-        'whopConnectedAccountId', 'whopKycStatus', 'whopPayoutReady'
+        'whopConnectedAccountId', 'whopSubaccountId', 'whopKycStatus', 'whopPayoutReady'
       ])
       && isValidId(data.id)
       && isValidId(data.ownerId)
@@ -105,6 +105,7 @@ service cloud.firestore {
       && data.createdAt is timestamp
       && data.updatedAt is timestamp
       && (!data.keys().hasAny(['whopConnectedAccountId']) || (data.whopConnectedAccountId is string && data.whopConnectedAccountId.size() <= 128))
+      && (!data.keys().hasAny(['whopSubaccountId']) || (data.whopSubaccountId is string && data.whopSubaccountId.size() <= 128))
       && (!data.keys().hasAny(['whopKycStatus']) || (data.whopKycStatus is string && data.whopKycStatus.size() <= 40))
       && (!data.keys().hasAny(['whopPayoutReady']) || data.whopPayoutReady is bool);
     }
@@ -121,7 +122,7 @@ service cloud.firestore {
         'serviceMode', 'scheduledDate', 'timeSlot', 'durationHours', 'taskSummary',
         'locationDetail', 'subtotalCents', 'platformFeeCents', 'totalCents',
         'whopCheckoutId', 'paymentStatus', 'status', 'createdAt', 'updatedAt', 'clientEmail',
-        'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId', 'whopCheckoutUrl', 'payoutTransferId'
+        'deliverablesExpireAt', 'payoutStatus', 'whopPaymentId', 'whopCheckoutUrl', 'payoutTransferId', 'providerTierAtBooking', 'disputeStatus', 'payoutPaused', 'disputeHold', 'paidAt', 'completedAt', 'payoutFeePercent', 'payoutAmountCents'
       ])
       && isValidId(data.id)
       && isValidId(data.clientId)
@@ -141,14 +142,22 @@ service cloud.firestore {
       && data.totalCents is number && data.totalCents >= 100
       && data.whopCheckoutId is string && data.whopCheckoutId.size() >= 3 && data.whopCheckoutId.size() <= 128
       && data.paymentStatus in ['pending', 'paid', 'refunded']
-      && data.status in ['pending', 'confirmed', 'delivered', 'completed', 'cancelled']
+      && data.status in ['pending_payment', 'paid_in_escrow', 'pending', 'confirmed', 'delivered', 'completed', 'cancelled']
       && data.createdAt is timestamp
       && data.updatedAt is timestamp
       && (!data.keys().hasAny(['deliverablesExpireAt']) || data.deliverablesExpireAt is timestamp)
-      && (!data.keys().hasAny(['payoutStatus']) || data.payoutStatus in ['not_ready', 'pending', 'processing', 'paid', 'failed'])
+      && (!data.keys().hasAny(['payoutStatus']) || data.payoutStatus in ['not_ready', 'pending', 'processing', 'paid', 'settled', 'simulated', 'failed', 'failed_needs_review'])
       && (!data.keys().hasAny(['whopPaymentId']) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128))
       && (!data.keys().hasAny(['whopCheckoutUrl']) || (data.whopCheckoutUrl is string && data.whopCheckoutUrl.size() <= 1000))
-      && (!data.keys().hasAny(['payoutTransferId']) || (data.payoutTransferId is string && data.payoutTransferId.size() <= 128));
+      && (!data.keys().hasAny(['payoutTransferId']) || (data.payoutTransferId is string && data.payoutTransferId.size() <= 128))
+      && (!data.keys().hasAny(['providerTierAtBooking']) || data.providerTierAtBooking in ['starter', 'pro', 'studio'])
+      && (!data.keys().hasAny(['disputeStatus']) || data.disputeStatus in ['none', 'open', 'resolved'])
+      && (!data.keys().hasAny(['payoutPaused']) || data.payoutPaused is bool)
+      && (!data.keys().hasAny(['disputeHold']) || data.disputeHold is bool)
+      && (!data.keys().hasAny(['paidAt']) || data.paidAt is timestamp)
+      && (!data.keys().hasAny(['completedAt']) || data.completedAt is timestamp)
+      && (!data.keys().hasAny(['payoutFeePercent']) || data.payoutFeePercent is number)
+      && (!data.keys().hasAny(['payoutAmountCents']) || data.payoutAmountCents is number);
     }
 
     function isValidSubscription(data) {
@@ -232,10 +241,12 @@ service cloud.firestore {
             && incoming().rating == existing().rating
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
+            && incoming().whopPlanTier == existing().whopPlanTier
+            && incoming().isActive == existing().isActive
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'headline', 'bio', 'category', 'serviceMode',
               'location', 'hourlyRate', 'skills', 'availability',
-              'avatarUrl', 'whopPlanTier', 'isActive', 'updatedAt'
+              'avatarUrl', 'updatedAt'
             ])
           )
         );
@@ -266,6 +277,13 @@ service cloud.firestore {
             existing().status == 'pending'
             && existing().clientId == request.auth.uid
             && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && incoming().updatedAt == request.time
+          ) ||
+          (
+            existing().status == 'paid_in_escrow'
+            && existing().providerOwnerId == request.auth.uid
+            && incoming().status == 'confirmed'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
             && incoming().updatedAt == request.time
           ) ||

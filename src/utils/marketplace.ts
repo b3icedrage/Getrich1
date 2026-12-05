@@ -12,7 +12,7 @@ export type ServiceCategory =
 
 export type WhopPlanId = 'starter' | 'pro' | 'studio';
 
-export type BookingStatus = 'pending' | 'confirmed' | 'delivered' | 'completed' | 'cancelled';
+export type BookingStatus = 'pending_payment' | 'paid_in_escrow' | 'pending' | 'confirmed' | 'delivered' | 'completed' | 'cancelled';
 
 export type PaymentStatus = 'pending' | 'paid' | 'refunded';
 
@@ -65,7 +65,7 @@ export interface ServiceBooking {
   status: BookingStatus;
   createdAtIso: string;
   deliverablesExpireAtIso?: string;
-  payoutStatus?: 'not_ready' | 'pending' | 'processing' | 'paid' | 'failed';
+  payoutStatus?: 'not_ready' | 'pending' | 'processing' | 'paid' | 'settled' | 'simulated' | 'failed' | 'failed_needs_review';
   whopPaymentId?: string;
 }
 

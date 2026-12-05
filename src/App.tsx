@@ -548,6 +548,20 @@ function MarketplaceApp() {
           handleFirestoreError(err, OperationType.UPDATE, `providers/${firebaseUser.uid}`);
         }
       }
+      try {
+        const token = await firebaseUser.getIdToken();
+        const payoutSetup = await fetch('/api/whop/create-subaccount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ country: 'KE' }),
+        });
+        if (!payoutSetup.ok) {
+          const detail = await payoutSetup.json().catch(() => ({})) as { error?: string };
+          console.warn('Provider profile saved; Whop payout onboarding remains available in Payout Settings:', detail.error);
+        }
+      } catch (payoutError) {
+        console.warn('Provider profile saved; Whop payout onboarding can be retried later.', payoutError);
+      }
       setFirstTimeOnboarding(false);
       return;
     }
@@ -570,53 +584,32 @@ function MarketplaceApp() {
     setFirstTimeOnboarding(false);
   };
 
-  const handleConfirmBooking = async (booking: ServiceBooking) => {
-    if (firebaseUser && !booking.providerId.startsWith('seed_')) {
-      try {
-        await setDoc(doc(db, 'bookings', booking.id), {
-          id: booking.id,
-          clientId: firebaseUser.uid,
-          clientName: booking.clientName,
-          clientEmail: booking.clientEmail ?? firebaseUser.email ?? '',
-          providerId: booking.providerId,
-          providerOwnerId: booking.providerOwnerId,
-          providerName: booking.providerName,
-          serviceMode: booking.serviceMode,
-          scheduledDate: booking.scheduledDate,
-          timeSlot: booking.timeSlot,
-          durationHours: booking.durationHours,
-          taskSummary: booking.taskSummary,
-          locationDetail: booking.locationDetail,
-          subtotalCents: booking.subtotalCents,
-          platformFeeCents: booking.platformFeeCents,
-          totalCents: booking.totalCents,
-          whopCheckoutId: 'pending_payment',
-          paymentStatus: 'pending',
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        try {
-          await setDoc(doc(db, 'notifications', `${booking.id}_new_request`), {
-            id: `${booking.id}_new_request`,
-            recipientId: booking.providerOwnerId,
-            bookingId: booking.id,
-            type: 'booking_request',
-            title: 'New service request',
-            message: `${booking.clientName} (${booking.clientEmail ?? firebaseUser.email ?? 'email not provided'}) requested: ${booking.taskSummary.slice(0, 100)}`.slice(0, 300),
-            read: false,
-            createdAt: serverTimestamp(),
-          });
-        } catch (notificationError) {
-          console.warn('Booking saved; notification write will retry after Firestore rules are published.', notificationError);
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `bookings/${booking.id}`);
-      }
-    } else {
-      setBookings((prev) => [booking, ...prev]);
+  const handleConfirmBooking = async (booking: ServiceBooking, acceptedPolicies: boolean) => {
+    if (!firebaseUser) {
+      setSignInModalOpen(true);
+      throw new Error('Sign in before booking a service.');
     }
-    setActiveTab('bookings');
+    if (!acceptedPolicies) throw new Error('Please accept the Terms of Service and Cancellation/Escrow Policy.');
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch('/api/whop/create-booking-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({
+        providerId: booking.providerId,
+        acceptedPolicies,
+        scheduledDate: booking.scheduledDate,
+        timeSlot: booking.timeSlot,
+        durationHours: booking.durationHours,
+        taskSummary: booking.taskSummary,
+        serviceMode: booking.serviceMode,
+        locationDetail: booking.locationDetail,
+      }),
+    });
+    const result = await response.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
+    if (!response.ok || !result.checkoutUrl?.startsWith('https://')) {
+      throw new Error(result.error || 'Could not start secure Whop booking checkout.');
+    }
+    window.location.assign(result.checkoutUrl);
   };
 
   // Verify buyer-approved delivery payments on the server after Whop redirects back.
@@ -713,14 +706,18 @@ function MarketplaceApp() {
       return;
     }
     const token = await firebaseUser.getIdToken();
-    const response = await fetch('/api/whop/booking-checkout', {
+    const response = await fetch('/api/whop/release-booking-payout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ bookingId }),
     });
-    const data = await response.json().catch(() => ({})) as { checkoutUrl?: string; error?: string };
-    if (!response.ok || !data.checkoutUrl) throw new Error(data.error || 'Could not start Whop checkout.');
-    window.location.assign(data.checkoutUrl);
+    const data = await response.json().catch(() => ({})) as { status?: string; reason?: string; error?: string };
+    if (!response.ok) throw new Error(data.error || 'Could not release booking payout.');
+    window.alert(data.status === 'simulated'
+      ? 'Completion recorded. Payout is in safe simulation mode; no money was transferred.'
+      : data.status === 'settled'
+        ? 'Booking completed and provider payout settled.'
+        : data.reason || 'Booking completed. Payout status: ' + (data.status || 'processing'));
   };
 
   const handleUpdateBookingStatus = async (

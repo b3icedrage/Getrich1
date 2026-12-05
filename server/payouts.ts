@@ -1,8 +1,25 @@
+import { WhopClient, WhopEnvironment } from '@whop/sdk';
 import { adminDb } from './firebase-admin.js';
-import { getWhopApiBaseUrl } from './whop.js';
 
-type PayoutResult = { status: 'paid' | 'not_ready' | 'processing' | 'failed'; transferId?: string; reason?: string };
+export type PayoutResult = {
+  status: 'settled' | 'simulated' | 'not_ready' | 'processing' | 'failed_needs_review';
+  transferId?: string;
+  reason?: string;
+};
 
+const FEE_BY_TIER = { starter: 8, pro: 2, studio: 0 } as const;
+type ProviderTier = keyof typeof FEE_BY_TIER;
+
+function getWhopClient() {
+  const token = process.env.WHOP_API_KEY?.trim();
+  if (!token) throw new Error('WHOP_API_KEY is not configured.');
+  return new WhopClient({
+    token,
+    environment: process.env.WHOP_SANDBOX === 'true' ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
+  });
+}
+
+/** Release only after server-side completion and dispute checks. */
 export async function transferBookingToSeller(bookingId: string): Promise<PayoutResult> {
   const db = adminDb();
   const bookingRef = db.collection('bookings').doc(bookingId);
@@ -11,107 +28,98 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
   const claim = await db.runTransaction(async (tx) => {
     const snap = await tx.get(bookingRef);
     if (!snap.exists) throw new Error('Booking not found.');
-    booking = snap.data();
-    if (booking?.paymentStatus !== 'paid') throw new Error('Buyer payment is not verified.');
-    if (booking?.payoutStatus === 'paid') return 'paid';
-    if (booking?.payoutStatus === 'processing') return 'processing';
+    const current = snap.data()!;
+    booking = current;
+    if (current.paymentStatus !== 'paid' && current.status !== 'paid_in_escrow') {
+      throw new Error('Buyer payment is not verified.');
+    }
+    if (current.status !== 'completed') throw new Error('Booking must be completed before payout release.');
+    if (current.disputeStatus === 'open' || current.payoutPaused === true || current.disputeHold === true) {
+      return 'held';
+    }
+    if (current.payoutStatus === 'settled') return 'settled';
+    if (current.payoutStatus === 'processing') return 'processing';
     tx.update(bookingRef, { payoutStatus: 'processing', updatedAt: new Date() });
     return 'claimed';
   });
 
-  if (claim === 'paid') return { status: 'paid' };
+  if (claim === 'settled') return { status: 'settled' };
   if (claim === 'processing') return { status: 'processing' };
+  if (claim === 'held') return { status: 'not_ready', reason: 'Payout is paused while a dispute or hold is active.' };
 
-  const apiKey = process.env.WHOP_API_KEY?.trim();
-  const companyId = process.env.WHOP_COMPANY_ID?.trim();
-  if (!apiKey || !companyId) {
-    await bookingRef.update({ payoutStatus: 'failed', updatedAt: new Date() });
-    return { status: 'failed', reason: 'Whop payout credentials are not configured.' };
+  const tierRaw = String(booking!.providerTierAtBooking ?? booking!.providerPlanTier ?? 'starter');
+  const tier: ProviderTier = tierRaw in FEE_BY_TIER ? tierRaw as ProviderTier : 'starter';
+  const feePercent = FEE_BY_TIER[tier];
+  const baseCents = Number(booking!.subtotalCents);
+  if (!Number.isSafeInteger(baseCents) || baseCents < 1) {
+    await bookingRef.update({ payoutStatus: 'failed_needs_review', updatedAt: new Date() });
+    return { status: 'failed_needs_review', reason: 'Invalid booking subtotal.' };
+  }
+  const payoutCents = Math.floor(baseCents * (100 - feePercent) / 100);
+  const payoutAmount = Number((payoutCents / 100).toFixed(2));
+
+  // Dry-run is the safe default. Never mark a simulated transfer as settled.
+  if (process.env.ENABLE_LIVE_PAYOUTS !== 'true') {
+    console.info('[Oryveka] Simulated payout', {
+      bookingId, tier, feePercent, payoutCents, idempotencyKey: `booking_transfer_${bookingId}`,
+    });
+    await bookingRef.update({
+      payoutStatus: 'simulated',
+      payoutFeePercent: feePercent,
+      payoutAmountCents: payoutCents,
+      updatedAt: new Date(),
+    });
+    return { status: 'simulated', reason: 'Live payouts are disabled; no money was transferred.' };
   }
 
   try {
+    const userSnap = await db.collection('users').doc(String(booking!.providerOwnerId)).get();
     const providerSnap = await db.collection('providers').doc(String(booking!.providerId)).get();
-    const destinationId = String(providerSnap.data()?.whopConnectedAccountId ?? '');
+    const destinationId = String(userSnap.data()?.whopSubaccountId ?? providerSnap.data()?.whopSubaccountId ?? '');
     if (!/^biz_[A-Za-z0-9]+$/.test(destinationId)) {
       await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
-      await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
-        id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
-        type: 'payout_action_required', title: 'Finish payout setup',
-        message: 'Connect and verify your Whop seller account before Getrich1 can transfer this completed job payment.',
-        read: false, createdAt: new Date(),
-      });
-      return { status: 'not_ready', reason: 'Seller has not connected a Whop payout account.' };
+      return { status: 'not_ready', reason: 'Provider has not completed Whop subaccount onboarding.' };
     }
 
-    const ledgerRes = await fetch(
-      `${getWhopApiBaseUrl()}/ledger_accounts/${encodeURIComponent(destinationId)}`,
-      { headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' } }
+    const platformId = (process.env.WHOP_PLATFORM_COMPANY_ID || process.env.WHOP_COMPANY_ID || '').trim();
+    if (!platformId) throw new Error('WHOP_PLATFORM_COMPANY_ID is not configured.');
+
+    const apiKey = process.env.WHOP_API_KEY!.trim();
+    const ledgerResponse = await fetch(
+      `${process.env.WHOP_SANDBOX === 'true' ? 'https://sandbox-api.whop.com/api/v1' : 'https://api.whop.com/api/v1'}/ledger_accounts/${encodeURIComponent(destinationId)}`,
+      { headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' } },
     );
-    if (!ledgerRes.ok) throw new Error('Whop could not confirm the seller payout account.');
-    const ledger = await ledgerRes.json() as {
-      payout_account_details?: { latest_verification?: { status?: string } | null };
-    };
+    if (!ledgerResponse.ok) throw new Error('Whop could not confirm provider payout readiness.');
+    const ledger = await ledgerResponse.json() as { payout_account_details?: { latest_verification?: { status?: string } | null } };
     const kycStatus = String(ledger.payout_account_details?.latest_verification?.status ?? '').toLowerCase();
     if (!['approved', 'verified'].includes(kycStatus)) {
       await bookingRef.update({ payoutStatus: 'not_ready', updatedAt: new Date() });
-      await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
-        id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
-        type: 'payout_action_required', title: 'Finish payout verification',
-        message: 'Complete Whop identity verification and add a payout method to receive your earnings.',
-        read: false, createdAt: new Date(),
-      });
-      return { status: 'not_ready', reason: 'Seller must complete Whop identity verification and add a payout method.' };
+      return { status: 'not_ready', reason: 'Provider must complete Whop identity verification and add a payout method.' };
     }
 
-    const transferRes = await fetch(`${getWhopApiBaseUrl()}/transfers`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'Api-Version-Date': '2026-12-04',
-      },
-      body: JSON.stringify({
-        amount: Number(booking!.subtotalCents) / 100,
-        currency: 'usd',
-        destination_id: destinationId,
-        origin_id: companyId,
-        idempotence_key: `getrich1-booking-${bookingId}`,
-        notes: `Getrich1 booking ${bookingId.slice(0, 30)}`,
-        metadata: { booking_id: bookingId, seller_user_id: String(booking!.providerOwnerId) },
-      }),
-    });
-    const transferBody = await transferRes.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
-    if (!transferRes.ok || !transferBody.id) {
-      throw new Error(transferBody.error?.message || 'Whop transfer was not confirmed.');
-    }
+    const transfer = await getWhopClient().transfers.create({
+      type: 'balance',
+      amount: payoutAmount,
+      currency: 'usd',
+      origin_id: platformId,
+      destination_id: destinationId,
+      notes: `Oryveka booking ${bookingId.slice(0, 40)}`,
+      metadata: { booking_id: bookingId, provider_uid: String(booking!.providerOwnerId), provider_tier: tier },
+    }, { idempotencyKey: `booking_transfer_${bookingId}` });
 
+    const transferId = String((transfer as { id?: string }).id ?? '');
+    if (!transferId) throw new Error('Whop did not return a transfer ID.');
     await bookingRef.update({
-      payoutStatus: 'paid',
-      payoutTransferId: transferBody.id,
-      status: 'completed',
+      payoutStatus: 'processing',
+      payoutTransferId: transferId,
+      payoutFeePercent: feePercent,
+      payoutAmountCents: payoutCents,
       updatedAt: new Date(),
     });
-    await db.collection('notifications').doc(bookingId + '_payment_received').set({
-      id: bookingId + '_payment_received', recipientId: String(booking!.clientId), bookingId,
-      type: 'payment_received', title: 'Payment confirmed',
-      message: 'Whop verified your payment and the seller has been credited.',
-      read: false, createdAt: new Date(),
-    });
-    const notificationId = `${bookingId}_payout_sent`;
-    await db.collection('notifications').doc(notificationId).set({
-      id: notificationId,
-      recipientId: String(booking!.providerOwnerId),
-      bookingId,
-      type: 'payout_sent',
-      title: 'Seller payment sent',
-      message: 'The buyer paid and Whop credited your connected seller account.',
-      read: false,
-      createdAt: new Date(),
-    });
-    return { status: 'paid', transferId: transferBody.id };
+    return { status: 'processing', transferId };
   } catch (error) {
-    await bookingRef.update({ payoutStatus: 'failed', updatedAt: new Date() });
-    console.error('Getrich1 seller transfer failed:', error);
-    return { status: 'failed', reason: error instanceof Error ? error.message : 'Transfer failed.' };
+    console.error('Oryveka payout transfer failed:', error);
+    await bookingRef.update({ payoutStatus: 'failed_needs_review', updatedAt: new Date() });
+    return { status: 'failed_needs_review', reason: error instanceof Error ? error.message : 'Transfer failed.' };
   }
 }

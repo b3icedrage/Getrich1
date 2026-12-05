@@ -31,7 +31,7 @@ export function BookingsView({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const filteredBookings = bookings.filter((b) => {
-    if (filterTab === 'upcoming') return b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivered';
+    if (filterTab === 'upcoming') return b.status === 'pending_payment' || b.status === 'paid_in_escrow' || b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivered';
     if (filterTab === 'completed') return b.status === 'completed';
     if (filterTab === 'cancelled') return b.status === 'cancelled';
     return true;
@@ -197,12 +197,12 @@ export function BookingsView({
                                 }}
                                 className="mt-2 rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
                               >
-                                {busyId === booking.id ? 'Opening Whop...' : 'Approve & Pay'}
+                                {busyId === booking.id ? 'Releasing...' : 'Approve & Release'}
                               </button>
                             )}
                           </div>
                         )}
-                        {isProvider && booking.paymentStatus === 'paid' && booking.payoutStatus !== 'paid' && (
+                        {isProvider && booking.status === 'completed' && booking.paymentStatus === 'paid' && !['settled', 'paid'].includes(String(booking.payoutStatus)) && (
                           <button
                             type="button"
                             disabled={busyId === booking.id}
@@ -218,7 +218,7 @@ export function BookingsView({
                         )}
                         {!isTerminal ? (
                           <div className="flex flex-col items-end gap-2">
-                            {isProvider && booking.status === 'pending' ? (
+                            {isProvider && (booking.status === 'pending' || booking.status === 'paid_in_escrow') ? (
                               <button
                                 type="button"
                                 disabled={busyId === booking.id}
@@ -229,7 +229,7 @@ export function BookingsView({
                               </button>
                             ) : (
                               <span className="text-xs text-zinc-500">
-                                {booking.status === 'pending' ? 'Awaiting seller response' : booking.status === 'delivered' ? 'Awaiting your approval' : 'Awaiting work delivery'}
+                                {booking.status === 'pending_payment' ? 'Awaiting payment' : booking.status === 'paid_in_escrow' ? 'Payment held — awaiting provider' : booking.status === 'pending' ? 'Awaiting seller response' : booking.status === 'delivered' ? 'Awaiting your approval' : 'Awaiting work delivery'}
                               </span>
                             )}
                             {(isProvider && booking.status === 'pending' || !isProvider && booking.status === 'pending') && (

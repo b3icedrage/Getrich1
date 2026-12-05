@@ -30,7 +30,7 @@ export interface WhopWebhookHeaders {
 }
 
 export function isWhopLiveConfigured(): boolean {
-  return Boolean(process.env.WHOP_API_KEY?.trim() && process.env.WHOP_COMPANY_ID?.trim());
+  return Boolean(process.env.WHOP_API_KEY?.trim() && (process.env.WHOP_PLATFORM_COMPANY_ID?.trim() || process.env.WHOP_COMPANY_ID?.trim()));
 }
 
 export function verifyWhopWebhookSignature(
@@ -592,4 +592,60 @@ export async function performWhopMembershipAction(
     status: action === 'cancel' ? 'cancelled' : action === 'pause' ? 'paused' : 'active',
     syncedWithWhopApi: false,
   };
+}
+
+
+export async function createWhopInitialBookingCheckout(params: {
+  bookingId: string;
+  uid: string;
+  providerId: string;
+  providerName: string;
+  providerTier: WhopPlanId;
+  totalCents: number;
+  redirectUrl: string;
+}) {
+  const apiKey = process.env.WHOP_API_KEY?.trim();
+  const companyId = (process.env.WHOP_PLATFORM_COMPANY_ID || process.env.WHOP_COMPANY_ID || '').trim();
+  if (!apiKey || !companyId) throw new Error('Whop live checkout is not configured.');
+  if (!Number.isSafeInteger(params.totalCents) || params.totalCents < 100) throw new Error('Invalid booking amount.');
+
+  const variantId = await ensureWhopVariantId({
+    apiKey,
+    companyId,
+    cacheKey: `booking-initial:${companyId}:${params.totalCents}`,
+    billingType: 'one_time',
+    initialPriceDollars: Number((params.totalCents / 100).toFixed(2)),
+    title: 'Oryveka service booking',
+  });
+  const response = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'Api-Version-Date': '2026-12-04',
+      'Idempotency-Key': `oryveka-booking-checkout-${params.bookingId}`,
+    },
+    body: JSON.stringify({
+      account_id: companyId,
+      variant_id: variantId,
+      mode: 'payment',
+      redirect_url: params.redirectUrl,
+      metadata: {
+        uid: params.uid,
+        providerId: params.providerId,
+        bookingId: params.bookingId,
+        providerTier: params.providerTier,
+        product: 'oryveka_marketplace_booking',
+      },
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Whop booking checkout failed (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  const checkout = await response.json() as { id?: string; purchase_url?: string };
+  if (!checkout.id || !checkout.purchase_url?.startsWith('https://')) {
+    throw new Error('Whop did not return a secure booking checkout URL.');
+  }
+  return { checkoutId: checkout.id, checkoutUrl: checkout.purchase_url };
 }

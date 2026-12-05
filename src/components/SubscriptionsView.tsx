@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { auth } from '../firebase';
 import { Check, ShieldCheck, RefreshCw, ExternalLink } from 'lucide-react';
 import {
   SUBSCRIPTION_PLANS,
@@ -44,13 +45,13 @@ export function SubscriptionsView({
     setError(null);
     setBusyPlan(planId);
     try {
+      const currentUser = auth.currentUser;
+      if (!currentUser) throw new Error('Sign in before upgrading your membership.');
+      const idToken = await currentUser.getIdToken();
       const res = await fetch('/api/whop/subscriptions/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          planId,
-          userId: subscription.userId,
-        }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+        body: JSON.stringify({ planId }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -58,7 +59,7 @@ export function SubscriptionsView({
       }
       const session = (await res.json()) as {
         checkoutId: string;
-        membershipId: string;
+        membershipId?: string;
         amountCents: number;
         status: string;
         checkoutUrl?: string;
@@ -70,7 +71,7 @@ export function SubscriptionsView({
       if (planId === 'starter' && session.status === 'paid') {
         await onActivatePlan({
           planId,
-          whopMembershipId: session.membershipId,
+          whopMembershipId: session.membershipId ?? session.checkoutId,
           whopCheckoutId: session.checkoutId,
         });
         return;
