@@ -124,7 +124,7 @@ export function SubscriptionsView({
         `/api/whop/subscriptions/${encodeURIComponent(subscription.whopMembershipId)}/action`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await getAuthToken()}` },
           body: JSON.stringify({ action }),
         }
       );
