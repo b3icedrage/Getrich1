@@ -1,4 +1,4 @@
-import { adminDb, verifyFirebaseRequest } from '../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { createWhopDeliveryCheckout, isWhopLiveConfigured } from '../../server/whop.js';
 
 export default async function handler(req: any, res: any) {
@@ -47,11 +47,8 @@ export default async function handler(req: any, res: any) {
     });
     return res.status(201).json({ checkoutUrl: session.checkoutUrl, checkoutId: session.checkoutId });
   } catch (error) {
-    if (error instanceof Error && (error.message === 'Sign in to continue.' || error.message.startsWith('Your session is invalid'))) {
-      return res.status(401).json({ error: error.message });
-    }
-    if (error instanceof Error && error.message === 'Verify your email address before making payments.') {
-      return res.status(403).json({ error: error.message });
+    if (error instanceof FirebaseRequestAuthError) {
+      return res.status(error.statusCode).json({ error: error.message });
     }
     console.error('Booking checkout creation failed:', error);
     return res.status(503).json({ error: error instanceof Error ? error.message : 'Unable to create checkout.' });
