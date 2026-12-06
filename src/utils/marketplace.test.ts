@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { calculateMarketplaceSplit, calculateSellerNetCents } from '../../shared/marketplace-ledger.js';
+import { calculateMarketplaceSplit, calculateSellerNetCents, resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
 import assert from 'node:assert/strict';
 import {
   calculateBookingPricing,
@@ -183,4 +183,11 @@ test('seller net calculation rejects invalid or over-deducted amounts', () => {
   assert.equal(calculateSellerNetCents(10_000, 800), 9_200);
   assert.throws(() => calculateSellerNetCents(10_000, 10_001));
   assert.throws(() => calculateSellerNetCents(-1, 0));
+});
+
+test('payout status remains processing until Whop confirms settlement', () => {
+  assert.equal(resolvePayoutSettlementStatus('transfer.created', 'processing'), 'processing');
+  assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'processing'), 'processing');
+  assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'succeeded'), 'paid');
+  assert.equal(resolvePayoutSettlementStatus('transfer.failed', 'failed'), 'failed');
 });
