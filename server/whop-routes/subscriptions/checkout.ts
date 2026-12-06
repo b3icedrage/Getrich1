@@ -1,7 +1,7 @@
 import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 import {
   createWhopSubscriptionCheckout,
-  isWhopLiveConfigured,
+  isWhopConfigured,
   type WhopCheckoutSession,
 } from '../../../server/whop.js';
 import type { WhopPlanId } from '../../../src/utils/marketplace.js';
@@ -23,8 +23,8 @@ export default async function handler(req: any, res: any) {
         (existingData?.status === 'active' || existingData?.status === 'paused')) {
       return res.status(409).json({ error: 'Cancel your current paid Whop membership before starting another plan, to avoid duplicate billing.' });
     }
-    if (planId !== 'starter' && !isWhopLiveConfigured()) {
-      return res.status(503).json({ error: 'Whop live setup is incomplete. Check WHOP_API_KEY and WHOP_COMPANY_ID in Vercel Production environment.' });
+    if (planId !== 'starter' && !isWhopConfigured()) {
+      return res.status(503).json({ error: 'Whop setup is incomplete. Configure WHOP_API_KEY and WHOP_COMPANY_ID for this Vercel environment.' });
     }
     const appUrl = process.env.APP_URL?.trim() || `https://${req.headers.host}`;
     const session: WhopCheckoutSession = await createWhopSubscriptionCheckout({ planId, userId, redirectUrl: appUrl });
