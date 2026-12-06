@@ -54,7 +54,7 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
     if (!user) throw new Error('Sign in to set up seller payouts.');
     const token = await user.getIdToken();
     const response = await fetch(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
