@@ -11,7 +11,7 @@ function SellerPayoutEmbed({ companyId, user, onRefresh }: { companyId: string; 
   const getToken = async () => {
     const idToken = await user.getIdToken();
     const response = await fetch('/api/whop/seller/token', {
-      method,
+      method: 'POST',
       headers: { Authorization: 'Bearer ' + idToken },
     });
     const data = await response.json().catch(() => ({}));
