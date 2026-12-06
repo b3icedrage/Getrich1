@@ -65,3 +65,23 @@ export function validateWithdrawalRequest(
   }
   return { valid: true };
 }
+
+
+export type SellerPlanId = 'starter' | 'pro' | 'studio';
+
+/** Resolve the seller's paid tier only while its membership is active and in-period. */
+export function resolveActiveSellerPlan(
+  subscription: { planId?: unknown; status?: unknown; currentPeriodEnd?: unknown } | null | undefined,
+  nowMs: number = Date.now()
+): SellerPlanId {
+  if (!subscription || subscription.status !== 'active') return 'starter';
+  const rawEnd = subscription.currentPeriodEnd as any;
+  const endValue = rawEnd && typeof rawEnd.toDate === 'function'
+    ? rawEnd.toDate()
+    : rawEnd;
+  const endMs = endValue instanceof Date ? endValue.getTime() : Date.parse(String(endValue ?? ''));
+  if (!Number.isFinite(endMs) || endMs <= nowMs) return 'starter';
+  return subscription.planId === 'pro' || subscription.planId === 'studio'
+    ? subscription.planId
+    : 'starter';
+}
