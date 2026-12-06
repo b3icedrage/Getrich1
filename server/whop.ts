@@ -482,7 +482,8 @@ export async function createWhopSubscriptionCheckout(params: {
       companyId,
       cacheKey: `subscription:${companyId}:${params.planId}`,
       billingType: 'renewal',
-      initialPriceDollars: 0,
+      // Charge the first month at checkout; renewal_price applies to later cycles.
+      initialPriceDollars: Number((plan.monthlyPriceCents / 100).toFixed(2)),
       renewalPriceDollars: Number((plan.monthlyPriceCents / 100).toFixed(2)),
       billingPeriodDays: 30,
       title: `Getrich1 ${plan.name}`,

@@ -16,6 +16,20 @@ export default async function handler(req: any, res: any) {
       return res.status(403).json({ error: 'This membership does not belong to your account.' });
     }
     const result = await performWhopMembershipAction(membershipId, action);
+    const db = adminDb();
+    const now = new Date();
+    await db.collection('subscriptions').doc(user.uid).update({
+      status: result.status,
+      updatedAt: now,
+    });
+    const providerRef = db.collection('providers').doc(user.uid);
+    const providerSnap = await providerRef.get();
+    if (providerSnap.exists && providerSnap.data()?.ownerId === user.uid) {
+      await providerRef.update({
+        whopPlanTier: result.status === 'active' ? String(subscription.data()?.planId ?? 'starter') : 'starter',
+        updatedAt: now,
+      });
+    }
     return res.status(200).json({ membershipId, status: result.status, syncedWithWhopApi: result.syncedWithWhopApi });
   } catch (err) {
     if (err instanceof FirebaseRequestAuthError) {

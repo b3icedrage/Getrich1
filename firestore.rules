@@ -224,6 +224,7 @@ service cloud.firestore {
         && providerId == request.auth.uid
         && incoming().id == providerId
         && incoming().ownerId == request.auth.uid
+        && incoming().whopPlanTier == 'starter'
         && incoming().completedBookings == 0
         && incoming().rating == 0
         && incoming().createdAt == request.time
@@ -245,7 +246,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'headline', 'bio', 'category', 'serviceMode',
               'location', 'hourlyRate', 'skills', 'availability',
-              'avatarUrl', 'whopPlanTier', 'isActive', 'updatedAt'
+              'avatarUrl', 'isActive', 'updatedAt'
             ])
           )
         );
@@ -382,32 +383,18 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Subscription entitlements are written only by trusted server code after
+    // Whop payment verification. Clients may read their own subscription only.
     match /subscriptions/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
-      allow create: if isValidId(userId)
-        && isVerifiedUser()
-        && isOwner(userId)
-        && isValidSubscription(incoming())
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId)
-        && isVerifiedUser()
-        && isValidSubscription(incoming())
-        && (
-          isAdmin() ||
-          (
-            isOwner(userId)
-            && incoming().userId == existing().userId
-            && incoming().createdAt == existing().createdAt
-            && incoming().updatedAt == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'planId', 'whopMembershipId', 'whopCheckoutId', 'status',
-              'monthlyPriceCents', 'currentPeriodEnd', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Pending checkout records contain server-verified pricing and ownership.
+    // They are never readable or writable by clients.
+    match /subscriptionCheckouts/{checkoutId} {
+      allow read, write: if false;
     }
   }
 }

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { calculateMarketplaceSplit, calculateSellerNetCents, resolveActiveSellerPlan, resolvePayoutSettlementStatus, validateWithdrawalRequest } from '../../shared/marketplace-ledger.js';
 import assert from 'node:assert/strict';
 import {
   calculateBookingPricing,
@@ -66,15 +67,18 @@ test('calculateBookingPricing applies tier fees accurately', () => {
   const starter = calculateBookingPricing(100, 2, 'starter');
   assert.equal(starter.subtotalCents, 20000);
   assert.equal(starter.platformFeeCents, 1600);
-  assert.equal(starter.totalCents, 21600);
+  assert.equal(starter.totalCents, 20000); // buyer pays subtotal; fee is withheld from seller
+  assert.equal(starter.sellerNetCents, 18400);
 
   const pro = calculateBookingPricing(100, 2, 'pro');
   assert.equal(pro.platformFeeCents, 400);
-  assert.equal(pro.totalCents, 20400);
+  assert.equal(pro.totalCents, 20000);
+  assert.equal(pro.sellerNetCents, 19600);
 
   const studio = calculateBookingPricing(100, 2, 'studio');
   assert.equal(studio.platformFeeCents, 0);
   assert.equal(studio.totalCents, 20000);
+  assert.equal(studio.sellerNetCents, 20000);
 });
 
 test('filterAndSortProviders filters by mode, query, rate, and excludes inactive profiles', () => {
@@ -163,4 +167,44 @@ test('validateBookingInput requires address for physical bookings', () => {
     locationDetail: '',
   });
   assert.deepEqual(onlineOk, {});
+});
+
+test('marketplace ledger reconciles buyer charge, platform fee, and seller net', () => {
+  const split = calculateMarketplaceSplit(10_000, 8);
+  assert.deepEqual(split, {
+    buyerChargeCents: 10_000,
+    platformFeeCents: 800,
+    sellerNetCents: 9_200,
+  });
+  assert.equal(split.buyerChargeCents, split.platformFeeCents + split.sellerNetCents);
+});
+
+test('seller net calculation rejects invalid or over-deducted amounts', () => {
+  assert.equal(calculateSellerNetCents(10_000, 800), 9_200);
+  assert.throws(() => calculateSellerNetCents(10_000, 10_001));
+  assert.throws(() => calculateSellerNetCents(-1, 0));
+});
+
+test('payout status remains processing until Whop confirms settlement', () => {
+  assert.equal(resolvePayoutSettlementStatus('transfer.created', 'processing'), 'processing');
+  assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'processing'), 'processing');
+  assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'succeeded'), 'paid');
+  assert.equal(resolvePayoutSettlementStatus('transfer.failed', 'failed'), 'failed');
+});
+
+test('simulated withdrawal validation accepts available amounts and rejects invalid requests', () => {
+  assert.deepEqual(validateWithdrawalRequest(9_200, 5_000), { valid: true });
+  assert.equal(validateWithdrawalRequest(9_200, 0).valid, false);
+  assert.equal(validateWithdrawalRequest(9_200, 9_201).valid, false);
+  assert.equal(validateWithdrawalRequest(-1, 100).valid, false);
+});
+
+
+test('resolveActiveSellerPlan uses only a current active subscription and falls back to Starter', () => {
+  const now = Date.parse('2026-12-06T00:00:00.000Z');
+  assert.equal(resolveActiveSellerPlan({ planId: 'pro', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'pro');
+  assert.equal(resolveActiveSellerPlan({ planId: 'studio', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'studio');
+  assert.equal(resolveActiveSellerPlan({ planId: 'studio', status: 'cancelled', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'starter');
+  assert.equal(resolveActiveSellerPlan({ planId: 'pro', status: 'active', currentPeriodEnd: '2026-12-05T00:00:00.000Z' }, now), 'starter');
+  assert.equal(resolveActiveSellerPlan({ planId: 'gold', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'starter');
 });

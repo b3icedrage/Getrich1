@@ -1,5 +1,7 @@
 import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { createWhopDeliveryCheckout, isWhopLiveConfigured } from '../../server/whop.js';
+import { calculateBookingPricing } from '../../src/utils/marketplace.js';
+import { resolveActiveSellerPlan } from '../../shared/marketplace-ledger.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -28,6 +30,25 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ checkoutUrl: booking.whopCheckoutUrl });
     }
 
+    // Rebuild the ledger from server-owned seller and subscription records.
+    // Never trust the buyer's/client's submitted platformFeeCents or totalCents.
+    const providerSnap = await db.collection('providers').doc(String(booking.providerId)).get();
+    if (!providerSnap.exists) return res.status(409).json({ error: 'The seller profile is no longer available.' });
+    const provider = providerSnap.data()!;
+    if (provider.ownerId !== booking.providerOwnerId || !Number.isFinite(Number(provider.hourlyRate))) {
+      return res.status(409).json({ error: 'The seller profile does not match this booking.' });
+    }
+    const sellerUserSnap = await db.collection('users').doc(String(booking.providerOwnerId)).get();
+    if (!sellerUserSnap.exists || sellerUserSnap.data()?.role !== 'seller') {
+      return res.status(403).json({ error: 'Only a verified seller can receive booking payments.' });
+    }
+    const subscriptionSnap = await db.collection('subscriptions').doc(String(booking.providerOwnerId)).get();
+    const sellerPlanId = resolveActiveSellerPlan(subscriptionSnap.exists ? subscriptionSnap.data() : null);
+    const pricing = calculateBookingPricing(Number(provider.hourlyRate), Number(booking.durationHours), sellerPlanId);
+    if (Number(booking.subtotalCents) !== pricing.subtotalCents) {
+      return res.status(409).json({ error: 'The seller rate changed after this booking was requested. Please create a new booking.' });
+    }
+
     const appUrl = process.env.APP_URL?.trim() || `https://${req.headers.host}`;
     const redirect = new URL(appUrl);
     redirect.searchParams.set('booking_id', bookingId);
@@ -36,10 +57,15 @@ export default async function handler(req: any, res: any) {
       clientId: user.uid,
       providerId: String(booking.providerId),
       providerName: String(booking.providerName),
-      totalCents: Number(booking.totalCents),
+      totalCents: pricing.totalCents,
       redirectUrl: redirect.toString(),
     });
     await bookingRef.update({
+      subtotalCents: pricing.subtotalCents,
+      platformFeeCents: pricing.platformFeeCents,
+      totalCents: pricing.totalCents,
+      sellerPlanId,
+      feeRatePercent: pricing.feeRatePercent,
       whopCheckoutId: session.checkoutId,
       whopCheckoutUrl: session.checkoutUrl,
       payoutStatus: 'pending',

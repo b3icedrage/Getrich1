@@ -1,3 +1,5 @@
+import { calculateMarketplaceSplit } from '../../shared/marketplace-ledger.js';
+
 export type ServiceMode = 'online' | 'physical' | 'both';
 
 export type BookingDeliveryMode = 'online' | 'physical';
@@ -152,6 +154,7 @@ export interface BookingPricing {
   platformFeeCents: number;
   totalCents: number;
   feeRatePercent: number;
+  sellerNetCents: number;
 }
 
 export function calculateBookingPricing(
@@ -163,12 +166,15 @@ export function calculateBookingPricing(
   const safeHours = Math.max(1, Math.min(24, Math.round(durationHours)));
   const subtotalCents = safeRate * safeHours * 100;
   const plan = SUBSCRIPTION_PLANS[planId] ?? SUBSCRIPTION_PLANS.starter;
-  const platformFeeCents = Math.round((subtotalCents * plan.bookingFeePercent) / 100);
+  const split = calculateMarketplaceSplit(subtotalCents, plan.bookingFeePercent);
   return {
     subtotalCents,
-    platformFeeCents,
-    totalCents: subtotalCents + platformFeeCents,
+    platformFeeCents: split.platformFeeCents,
+    // The buyer pays the agreed service subtotal. The platform fee is withheld
+    // from the seller's share, not added as a buyer surcharge.
+    totalCents: split.buyerChargeCents,
     feeRatePercent: plan.bookingFeePercent,
+    sellerNetCents: split.sellerNetCents,
   };
 }
 
