@@ -88,6 +88,11 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       return { status: 'not_ready', reason: 'Seller must complete Whop identity verification and add a payout method.' };
     }
 
+    const sellerNetCents = Number(booking!.subtotalCents) - Number(booking!.platformFeeCents ?? 0);
+    if (!Number.isSafeInteger(sellerNetCents) || sellerNetCents <= 0) {
+      throw new Error('Seller net amount is invalid; transfer was not created.');
+    }
+
     const transferRes = await fetch(`${getWhopApiBaseUrl()}/transfers`, {
       method: 'POST',
       headers: {
@@ -96,7 +101,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
         'Api-Version-Date': '2026-12-04',
       },
       body: JSON.stringify({
-        amount: Number(booking!.subtotalCents) / 100,
+        amount: sellerNetCents / 100,
         currency: 'usd',
         destination_id: destinationId,
         origin_id: companyId,
@@ -110,31 +115,22 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       throw new Error(transferBody.error?.message || 'Whop transfer was not confirmed.');
     }
 
+    // A transfer creation response only gives us a transfer ID. Keep the
+    // booking in processing until Whop sends transfer.completed with status=succeeded.
     await bookingRef.update({
-      payoutStatus: 'paid',
-      payoutProcessingAt: null,
+      payoutStatus: 'processing',
+      payoutProcessingAt: new Date(),
       payoutTransferId: transferBody.id,
-      status: 'completed',
+      payoutAmountCents: sellerNetCents,
       updatedAt: new Date(),
     });
     await db.collection('notifications').doc(bookingId + '_payment_received').set({
       id: bookingId + '_payment_received', recipientId: String(booking!.clientId), bookingId,
       type: 'payment_received', title: 'Payment confirmed',
-      message: 'Whop verified your payment and the seller has been credited.',
+      message: 'Whop verified your payment. The seller transfer is processing.',
       read: false, createdAt: new Date(),
     });
-    const notificationId = `${bookingId}_payout_sent`;
-    await db.collection('notifications').doc(notificationId).set({
-      id: notificationId,
-      recipientId: String(booking!.providerOwnerId),
-      bookingId,
-      type: 'payout_sent',
-      title: 'Seller payment sent',
-      message: 'The buyer paid and Whop credited your connected seller account.',
-      read: false,
-      createdAt: new Date(),
-    });
-    return { status: 'paid', transferId: transferBody.id };
+    return { status: 'processing', transferId: transferBody.id };
   } catch (error) {
     await bookingRef.update({ payoutStatus: 'failed', payoutProcessingAt: null, updatedAt: new Date() });
     console.error('Getrich1 seller transfer failed:', error);
