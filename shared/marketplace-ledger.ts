@@ -33,3 +33,14 @@ export function calculateSellerNetCents(
   }
   return subtotalCents - platformFeeCents;
 }
+
+export type PayoutSettlementStatus = 'processing' | 'paid' | 'failed';
+
+export function resolvePayoutSettlementStatus(
+  eventType: string,
+  transferStatus: string | undefined
+): PayoutSettlementStatus {
+  if (eventType === 'transfer.completed' && transferStatus === 'succeeded') return 'paid';
+  if (eventType === 'transfer.failed' || transferStatus === 'failed') return 'failed';
+  return 'processing';
+}
