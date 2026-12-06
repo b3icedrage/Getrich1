@@ -12,6 +12,12 @@ export default async function handler(req: any, res: any) {
     if (!userSnap.exists || userSnap.data()?.role !== 'seller') {
       return res.status(403).json({ error: 'Starter seller plan is available to seller accounts only.' });
     }
+    const existingSub = await db.collection('subscriptions').doc(user.uid).get();
+    const existingData = existingSub.data();
+    if (existingSub.exists && existingData?.planId !== 'starter' &&
+        (existingData?.status === 'active' || existingData?.status === 'paused')) {
+      return res.status(409).json({ error: 'Cancel your existing paid Whop membership before switching to Starter, so you are not charged for two plans.' });
+    }
     const now = new Date();
     const periodEnd = new Date('2099-12-31T23:59:59.000Z').toISOString();
     const subRef = db.collection('subscriptions').doc(user.uid);
