@@ -812,58 +812,28 @@ function MarketplaceApp() {
     whopMembershipId: string;
     whopCheckoutId: string;
   }) => {
-    const plan = SUBSCRIPTION_PLANS[params.planId];
-    const nextSub: WhopSubscription = {
-      userId: activeUserId,
-      planId: params.planId,
-      whopMembershipId: params.whopMembershipId,
-      whopCheckoutId: params.whopCheckoutId,
-      status: 'active',
-      monthlyPriceCents: plan.monthlyPriceCents,
-      currentPeriodEnd: '2027-01-03',
-    };
-
-    if (firebaseUser) {
-      const subRef = doc(db, 'subscriptions', firebaseUser.uid);
-      const snap = await getDoc(subRef);
-      try {
-        if (!snap.exists()) {
-          await setDoc(subRef, {
-            ...nextSub,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await updateDoc(subRef, {
-            planId: nextSub.planId,
-            whopMembershipId: nextSub.whopMembershipId,
-            whopCheckoutId: nextSub.whopCheckoutId ?? '',
-            status: nextSub.status,
-            monthlyPriceCents: nextSub.monthlyPriceCents,
-            currentPeriodEnd: nextSub.currentPeriodEnd,
-            updatedAt: serverTimestamp(),
-          });
-        }
-        // Sync provider tier if profile exists
-        const provRef = doc(db, 'providers', firebaseUser.uid);
-        const provSnap = await getDoc(provRef);
-        if (provSnap.exists()) {
-          await updateDoc(provRef, {
-            whopPlanTier: params.planId,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `subscriptions/${firebaseUser.uid}`);
-      }
-    } else {
-      setSubscription(nextSub);
-      setPreviewProviders((prev) =>
-        prev.map((p) =>
-          p.ownerId === activeUserId ? { ...p, whopPlanTier: params.planId } : p
-        )
-      );
+    if (!firebaseUser) throw new Error('Sign in to manage your subscription.');
+    if (params.planId !== 'starter') {
+      throw new Error('Paid plans are activated automatically after Whop verifies your payment. Please wait for the confirmation.');
     }
+    const token = await firebaseUser.getIdToken();
+    const response = await fetch('/api/whop/subscriptions/starter', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { error?: string };
+      throw new Error(body.error ?? 'Could not activate Starter plan.');
+    }
+    setSubscription({
+      userId: firebaseUser.uid,
+      planId: 'starter',
+      whopMembershipId: `starter_${firebaseUser.uid}`,
+      whopCheckoutId: '',
+      status: 'active',
+      monthlyPriceCents: 0,
+      currentPeriodEnd: '2099-12-31T23:59:59.000Z',
+    });
   };
 
   const handleSetProviderActive = async (providerId: string, active: boolean) => {
@@ -877,18 +847,8 @@ function MarketplaceApp() {
   };
 
   const handleUpdateMembershipStatus = async (nextStatus: SubscriptionStatus) => {
-    if (firebaseUser) {
-      try {
-        await updateDoc(doc(db, 'subscriptions', firebaseUser.uid), {
-          status: nextStatus,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `subscriptions/${firebaseUser.uid}`);
-      }
-    } else {
-      setSubscription((prev) => ({ ...prev, status: nextStatus }));
-    }
+    // The server route has already synced the verified Whop membership status.
+    setSubscription((prev) => ({ ...prev, status: nextStatus }));
   };
 
   if (!authReady) {
