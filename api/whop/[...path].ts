@@ -10,6 +10,7 @@ const routes: Record<string, () => Promise<{ default: Handler }>> = {
   'seller/onboard': () => import('../../server/whop-routes/seller/onboard.js'),
   'seller/status': () => import('../../server/whop-routes/seller/status.js'),
   'seller/token': () => import('../../server/whop-routes/seller/token.js'),
+  'seller/withdrawal': () => import('../../server/whop-routes/seller/withdrawal.js'),
   'subscriptions/checkout': () => import('../../server/whop-routes/subscriptions/checkout.js'),
   'verify': () => import('../../server/whop-routes/verify.js'),
   'webhook': () => import('../../server/whop-routes/webhook.js'),
