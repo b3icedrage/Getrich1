@@ -1,0 +1,35 @@
+export interface MarketplaceSplit {
+  buyerChargeCents: number;
+  platformFeeCents: number;
+  sellerNetCents: number;
+}
+
+export function calculateMarketplaceSplit(
+  subtotalCents: number,
+  feeRatePercent: number
+): MarketplaceSplit {
+  if (!Number.isSafeInteger(subtotalCents) || subtotalCents <= 0) {
+    throw new Error('Booking subtotal must be a positive integer number of cents.');
+  }
+  if (!Number.isFinite(feeRatePercent) || feeRatePercent < 0 || feeRatePercent > 100) {
+    throw new Error('Platform fee rate must be between 0 and 100 percent.');
+  }
+  const platformFeeCents = Math.round((subtotalCents * feeRatePercent) / 100);
+  return {
+    buyerChargeCents: subtotalCents,
+    platformFeeCents,
+    sellerNetCents: subtotalCents - platformFeeCents,
+  };
+}
+
+export function calculateSellerNetCents(
+  subtotalCents: number,
+  platformFeeCents: number
+): number {
+  if (!Number.isSafeInteger(subtotalCents) || subtotalCents <= 0 ||
+      !Number.isSafeInteger(platformFeeCents) || platformFeeCents < 0 ||
+      platformFeeCents > subtotalCents) {
+    throw new Error('Booking ledger amounts are invalid; no seller transfer may be created.');
+  }
+  return subtotalCents - platformFeeCents;
+}
