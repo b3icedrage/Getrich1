@@ -24,7 +24,35 @@ export default async function handler(req: any, res: any) {
     const signature = verifyWhopWebhookSignature(rawBody, headers, secret);
     if (!signature.valid) return res.status(401).json({ error: 'Invalid Whop webhook signature.' });
 
-    const event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { id?: string } };
+    const event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { id?: string; status?: string; metadata?: Record<string, unknown> } };
+    if ((event.type === 'transfer.completed' || event.type === 'transfer.failed') && event.data?.id) {
+      const bookingId = String(event.data.metadata?.booking_id ?? '');
+      if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) {
+        return res.status(200).json({ received: true, ignored: true });
+      }
+      const db = adminDb();
+      const bookingRef = db.collection('bookings').doc(bookingId);
+      const completed = event.type === 'transfer.completed' && event.data.status === 'succeeded';
+      const failed = event.type === 'transfer.failed' || event.data.status === 'failed';
+      if (!completed && !failed) return res.status(200).json({ received: true, ignored: true });
+      await db.runTransaction(async (tx) => {
+        const fresh = await tx.get(bookingRef);
+        if (!fresh.exists) return;
+        const current = fresh.data()!;
+        // Match the exact transfer created for this booking; never trust a
+        // webhook's metadata alone to credit an unrelated booking.
+        if (String(current.payoutTransferId ?? '') !== String(event.data!.id)) return;
+        if (current.payoutStatus === 'paid' || current.payoutStatus === 'failed') return;
+        tx.update(bookingRef, {
+          payoutStatus: completed ? 'paid' : 'failed',
+          payoutProcessingAt: null,
+          ...(completed ? { status: 'completed', payoutSettledAt: new Date() } : { payoutFailedAt: new Date() }),
+          updatedAt: new Date(),
+        });
+      });
+      return res.status(200).json({ received: true, payoutStatus: completed ? 'paid' : 'failed' });
+    }
+
     if (event.type !== 'payment.succeeded' || !event.data?.id) {
       return res.status(200).json({ received: true, ignored: true });
     }
