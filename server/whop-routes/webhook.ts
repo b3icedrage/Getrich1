@@ -1,5 +1,5 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
-import { getWhopApiBaseUrl, verifyWhopWebhookSignature } from '../../server/whop.js';
+import { verifyWhopWebhookSignature } from '../../server/whop.js';
 import { transferBookingToSeller } from '../../server/payouts.js';
 import { resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
 
@@ -25,7 +25,7 @@ export default async function handler(req: any, res: any) {
     const signature = verifyWhopWebhookSignature(rawBody, headers, secret);
     if (!signature.valid) return res.status(401).json({ error: 'Invalid Whop webhook signature.' });
 
-    const event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { id?: string; status?: string; metadata?: Record<string, unknown> } };
+    const event = JSON.parse(rawBody) as { id?: string; type?: string; account_id?: string; data?: Record<string, any> };
     if ((event.type === 'transfer.completed' || event.type === 'transfer.failed') && event.data?.id) {
       const bookingId = String(event.data.metadata?.booking_id ?? '');
       if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) {
@@ -35,7 +35,6 @@ export default async function handler(req: any, res: any) {
       const bookingRef = db.collection('bookings').doc(bookingId);
       const settlementStatus = resolvePayoutSettlementStatus(event.type, event.data.status);
       const completed = settlementStatus === 'paid';
-      const failed = settlementStatus === 'failed';
       if (settlementStatus === 'processing') return res.status(200).json({ received: true, ignored: true });
       await db.runTransaction(async (tx) => {
         const fresh = await tx.get(bookingRef);
@@ -77,23 +76,22 @@ export default async function handler(req: any, res: any) {
     if (event.type !== 'payment.succeeded' || !event.data?.id) {
       return res.status(200).json({ received: true, ignored: true });
     }
-    const apiKey = process.env.WHOP_API_KEY?.trim();
-    const companyId = process.env.WHOP_COMPANY_ID?.trim();
-    if (!apiKey || !companyId) return res.status(503).json({ error: 'Whop API credentials are not configured.' });
-
-    const paymentRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(event.data.id)}`, {
-      headers: { Authorization: `Bearer ${apiKey}`, 'Api-Version-Date': '2026-12-04' },
-    });
-    if (!paymentRes.ok) return res.status(502).json({ error: 'Could not retrieve payment from Whop.' });
-    const payment = await paymentRes.json() as {
+    // Whop's signed payment.succeeded webhook already contains the complete
+    // Payment resource. Do not make a second GET request: test deliveries may
+    // use synthetic IDs, and the event itself is the signed source of truth.
+    const payment = event.data as {
       id?: string; account_id?: string; checkout_configuration_id?: string | null;
       status?: string; substatus?: string; currency?: string;
       amount_charged?: { amount?: string | number; currency?: string };
       refunded_amount?: { amount?: string | number } | null; auto_refunded?: boolean;
       metadata?: Record<string, unknown> | null; membership_id?: string | null;
     };
-    if (payment.account_id !== companyId || payment.status !== 'paid' || payment.substatus !== 'succeeded' ||
-        payment.auto_refunded === true || Math.abs(Number(payment.refunded_amount?.amount ?? 0)) > 0) {
+    const companyId = process.env.WHOP_COMPANY_ID?.trim();
+    const paidAmount = Number(payment.amount_charged?.amount);
+    const refundedAmount = Math.abs(Number(payment.refunded_amount?.amount ?? 0));
+    if (!companyId || payment.account_id !== companyId || payment.substatus !== 'succeeded' ||
+        !Number.isFinite(paidAmount) || paidAmount === 0 ||
+        !Number.isFinite(refundedAmount) || refundedAmount > 0 || payment.auto_refunded === true) {
       return res.status(200).json({ received: true, ignored: true });
     }
     const checkoutId = String(payment.checkout_configuration_id ?? '');
@@ -104,7 +102,7 @@ export default async function handler(req: any, res: any) {
     // A verified renewal payment keeps an existing paid membership active.
     // Remember the payment ID so webhook retries cannot extend the period twice.
     const paidMembershipId = String(payment.membership_id ?? '');
-    if (/^mem_[A-Za-z0-9]+$/.test(paidMembershipId)) {
+    if (/^mem_[A-Za-z0-9_-]{3,}$/.test(paidMembershipId)) {
       const existingSubs = await db.collection('subscriptions')
         .where('whopMembershipId', '==', paidMembershipId).limit(1).get();
       if (!existingSubs.empty) {
@@ -146,7 +144,7 @@ export default async function handler(req: any, res: any) {
       if (!userId || !['pro', 'studio'].includes(planId) ||
           metadata.user_id !== userId || metadata.plan_id !== planId ||
           amountCents !== Number(pending.amountCents) || currency !== 'usd' ||
-          !/^mem_[A-Za-z0-9]+$/.test(membershipId)) {
+          !/^mem_[A-Za-z0-9_-]{3,}$/.test(membershipId)) {
         return res.status(200).json({ received: true, ignored: true });
       }
       const sellerSnap = await db.collection('users').doc(userId).get();
