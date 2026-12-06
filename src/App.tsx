@@ -551,7 +551,7 @@ function MarketplaceApp() {
             ...profileFields,
             ...locationFields,
             avatarUrl: firebaseUser.photoURL ?? '',
-            whopPlanTier: subscription.planId,
+            whopPlanTier: 'starter',
             completedBookings: 0,
             rating: 0,
             ratingCount: 0,
@@ -572,7 +572,6 @@ function MarketplaceApp() {
           await updateDoc(providerRef, {
             ...profileFields,
             ...locationFields,
-            whopPlanTier: subscription.planId,
             isActive: true,
             updatedAt: serverTimestamp(),
           });
