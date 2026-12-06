@@ -71,6 +71,7 @@ export default async function handler(req: any, res: any) {
       status?: string; substatus?: string; currency?: string;
       amount_charged?: { amount?: string | number; currency?: string };
       refunded_amount?: { amount?: string | number } | null; auto_refunded?: boolean;
+      metadata?: Record<string, unknown> | null; membership_id?: string | null;
     };
     if (payment.account_id !== companyId || payment.status !== 'paid' || payment.substatus !== 'succeeded' ||
         payment.auto_refunded === true || Math.abs(Number(payment.refunded_amount?.amount ?? 0)) > 0) {
@@ -80,6 +81,62 @@ export default async function handler(req: any, res: any) {
     if (!checkoutId) return res.status(200).json({ received: true, ignored: true });
 
     const db = adminDb();
+
+    // Subscription checkout sessions are created server-side and bind the
+    // checkout ID to one seller, plan, and exact expected amount.
+    const subscriptionCheckoutRef = db.collection('subscriptionCheckouts').doc(checkoutId);
+    const subscriptionCheckoutSnap = await subscriptionCheckoutRef.get();
+    if (subscriptionCheckoutSnap.exists) {
+      const pending = subscriptionCheckoutSnap.data()!;
+      const metadata = payment.metadata ?? {};
+      const userId = String(pending.userId ?? '');
+      const planId = String(pending.planId ?? '');
+      const membershipId = String(payment.membership_id ?? '');
+      const amountCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
+      const currency = String(payment.currency ?? payment.amount_charged?.currency ?? '').toLowerCase();
+      if (pending.status === 'activated') return res.status(200).json({ received: true, subscriptionStatus: 'active' });
+      if (!userId || !['pro', 'studio'].includes(planId) ||
+          metadata.user_id !== userId || metadata.plan_id !== planId ||
+          amountCents !== Number(pending.amountCents) || currency !== 'usd' ||
+          !/^mem_[A-Za-z0-9]+$/.test(membershipId)) {
+        return res.status(200).json({ received: true, ignored: true });
+      }
+      const sellerSnap = await db.collection('users').doc(userId).get();
+      if (!sellerSnap.exists || sellerSnap.data()?.role !== 'seller') {
+        return res.status(200).json({ received: true, ignored: true });
+      }
+      const now = new Date();
+      const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      await db.runTransaction(async (tx) => {
+        const freshCheckout = await tx.get(subscriptionCheckoutRef);
+        if (!freshCheckout.exists || freshCheckout.data()?.status === 'activated') return;
+        tx.set(db.collection('subscriptions').doc(userId), {
+          userId,
+          planId,
+          whopMembershipId: membershipId,
+          whopCheckoutId: checkoutId,
+          status: 'active',
+          monthlyPriceCents: Number(pending.amountCents),
+          currentPeriodEnd: periodEnd,
+          createdAt: now,
+          updatedAt: now,
+        }, { merge: true });
+        tx.update(subscriptionCheckoutRef, {
+          status: 'activated',
+          whopPaymentId: String(payment.id ?? event.data!.id),
+          whopMembershipId: membershipId,
+          activatedAt: now,
+          updatedAt: now,
+        });
+      });
+      const providerRef = db.collection('providers').doc(userId);
+      const providerSnap = await providerRef.get();
+      if (providerSnap.exists && providerSnap.data()?.ownerId === userId) {
+        await providerRef.update({ whopPlanTier: planId, updatedAt: now });
+      }
+      return res.status(200).json({ received: true, subscriptionStatus: 'active', planId });
+    }
+
     const matches = await db.collection('bookings').where('whopCheckoutId', '==', checkoutId).limit(1).get();
     if (matches.empty) return res.status(200).json({ received: true, ignored: true });
     const bookingRef = matches.docs[0].ref;
