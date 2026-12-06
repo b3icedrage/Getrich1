@@ -52,9 +52,12 @@ export async function verifyFirebaseRequest(req: any) {
   const header = String(req.headers?.authorization ?? '');
   const match = header.match(/^Bearer (.+)$/i);
   if (!match) throw new FirebaseRequestAuthError(401, 'Sign in to continue.');
+  // Initialize Admin separately so missing Preview credentials are reported as
+  // a server configuration error, not incorrectly blamed on the user's session.
+  const auth = adminAuth();
   let decoded;
   try {
-    decoded = await adminAuth().verifyIdToken(match[1], true);
+    decoded = await auth.verifyIdToken(match[1], true);
   } catch {
     throw new FirebaseRequestAuthError(401, 'Your session is invalid or expired. Please sign in again.');
   }

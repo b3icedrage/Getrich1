@@ -1,5 +1,5 @@
 import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
-import { createWhopDeliveryCheckout, isWhopLiveConfigured } from '../../server/whop.js';
+import { createWhopDeliveryCheckout, isWhopConfigured } from '../../server/whop.js';
 import { calculateBookingPricing } from '../../src/utils/marketplace.js';
 import { resolveActiveSellerPlan } from '../../shared/marketplace-ledger.js';
 
@@ -9,7 +9,7 @@ export default async function handler(req: any, res: any) {
     const user = await verifyFirebaseRequest(req);
     const bookingId = typeof req.body?.bookingId === 'string' ? req.body.bookingId : '';
     if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) return res.status(400).json({ error: 'Invalid booking ID.' });
-    if (!isWhopLiveConfigured()) return res.status(503).json({ error: 'Whop live checkout is not configured.' });
+    if (!isWhopConfigured()) return res.status(503).json({ error: 'Whop checkout is not configured.' });
 
     const db = adminDb();
     const bookingRef = db.collection('bookings').doc(bookingId);

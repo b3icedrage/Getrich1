@@ -1,5 +1,6 @@
 import { WhopClient, WhopEnvironment } from '@whop/sdk';
 import { FirebaseRequestAuthError, verifySellerRequest } from '../../../server/firebase-admin.js';
+import { isWhopSandbox } from '../../../server/whop.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -11,7 +12,7 @@ export default async function handler(req: any, res: any) {
     if (!apiKey) return res.status(503).json({ error: 'Whop API key is not configured.' });
     const whop = new WhopClient({
       token: apiKey,
-      environment: process.env.WHOP_SANDBOX === 'true' ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
+      environment: isWhopSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
     });
     const session = await whop.accessTokens.create({ account_id: companyId });
     return res.status(200).json({ token: session.token, companyId });

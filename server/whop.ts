@@ -29,8 +29,16 @@ export interface WhopWebhookHeaders {
   webhookSignature: string;
 }
 
-export function isWhopLiveConfigured(): boolean {
+export function isWhopSandbox(): boolean {
+  return process.env.WHOP_SANDBOX?.trim().toLowerCase() === 'true';
+}
+
+export function isWhopConfigured(): boolean {
   return Boolean(process.env.WHOP_API_KEY?.trim() && process.env.WHOP_COMPANY_ID?.trim());
+}
+
+export function isWhopLiveConfigured(): boolean {
+  return isWhopConfigured() && !isWhopSandbox();
 }
 
 export function verifyWhopWebhookSignature(
@@ -92,7 +100,7 @@ export function verifyCheckoutVerificationToken(
 }
 
 export function getWhopApiBaseUrl(): string {
-  return process.env.WHOP_SANDBOX === 'true'
+  return isWhopSandbox()
     ? 'https://sandbox-api.whop.com/api/v1'
     : 'https://api.whop.com/api/v1';
 }
@@ -351,7 +359,7 @@ export async function createWhopBookingCheckout(params: {
 
     return {
       checkoutId: data.id,
-      mode: 'live',
+      mode: isWhopLiveConfigured() ? 'live' : 'sandbox',
       kind: 'booking',
       checkoutUrl: safeCheckoutUrl,
       verificationToken: createCheckoutVerificationToken(data.id, pricing.totalCents),

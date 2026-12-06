@@ -1,12 +1,13 @@
 import { WhopClient, WhopEnvironment } from '@whop/sdk';
 import { FirebaseRequestAuthError, verifySellerRequest } from '../../../server/firebase-admin.js';
+import { isWhopSandbox } from '../../../server/whop.js';
 
 function whopClient() {
   const token = process.env.WHOP_API_KEY?.trim();
   if (!token) throw new Error('WHOP_API_KEY is not configured.');
   return new WhopClient({
     token,
-    environment: process.env.WHOP_SANDBOX === 'true' ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
+    environment: isWhopSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
   });
 }
 
