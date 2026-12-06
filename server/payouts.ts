@@ -1,3 +1,4 @@
+import { calculateSellerNetCents } from '../shared/marketplace-ledger.js';
 import { adminDb } from './firebase-admin.js';
 import { getWhopApiBaseUrl } from './whop.js';
 
@@ -88,10 +89,11 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       return { status: 'not_ready', reason: 'Seller must complete Whop identity verification and add a payout method.' };
     }
 
-    const sellerNetCents = Number(booking!.subtotalCents) - Number(booking!.platformFeeCents ?? 0);
-    if (!Number.isSafeInteger(sellerNetCents) || sellerNetCents <= 0) {
-      throw new Error('Seller net amount is invalid; transfer was not created.');
-    }
+    const sellerNetCents = calculateSellerNetCents(
+      Number(booking!.subtotalCents),
+      Number(booking!.platformFeeCents ?? 0)
+    );
+    if (sellerNetCents <= 0) throw new Error('Seller net amount is zero; transfer was not created.');
 
     const transferRes = await fetch(`${getWhopApiBaseUrl()}/transfers`, {
       method: 'POST',
