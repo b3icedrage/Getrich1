@@ -55,6 +55,25 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ received: true, payoutStatus: completed ? 'paid' : 'failed' });
     }
 
+    if ((event.type === 'membership.went_invalid' || event.type === 'membership.deactivated') && event.data?.id) {
+      const db = adminDb();
+      const membershipId = String(event.data.id);
+      const matches = await db.collection('subscriptions').where('whopMembershipId', '==', membershipId).limit(1).get();
+      if (!matches.empty) {
+        const subDoc = matches.docs[0];
+        const userId = String(subDoc.data().userId ?? '');
+        const now = new Date();
+        await subDoc.ref.update({ status: 'cancelled', updatedAt: now });
+        const providerRef = db.collection('providers').doc(userId);
+        const providerSnap = await providerRef.get();
+        if (providerSnap.exists && providerSnap.data()?.ownerId === userId) {
+          await providerRef.update({ whopPlanTier: 'starter', updatedAt: now });
+        }
+        return res.status(200).json({ received: true, subscriptionStatus: 'cancelled' });
+      }
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
     if (event.type !== 'payment.succeeded' || !event.data?.id) {
       return res.status(200).json({ received: true, ignored: true });
     }
