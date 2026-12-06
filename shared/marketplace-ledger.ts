@@ -44,3 +44,24 @@ export function resolvePayoutSettlementStatus(
   if (eventType === 'transfer.failed' || transferStatus === 'failed') return 'failed';
   return 'processing';
 }
+
+export interface WithdrawalValidation {
+  valid: boolean;
+  reason?: string;
+}
+
+export function validateWithdrawalRequest(
+  availableBalanceCents: number,
+  requestedAmountCents: number
+): WithdrawalValidation {
+  if (!Number.isSafeInteger(availableBalanceCents) || availableBalanceCents < 0) {
+    return { valid: false, reason: 'Available balance is invalid.' };
+  }
+  if (!Number.isSafeInteger(requestedAmountCents) || requestedAmountCents <= 0) {
+    return { valid: false, reason: 'Enter a withdrawal amount greater than zero.' };
+  }
+  if (requestedAmountCents > availableBalanceCents) {
+    return { valid: false, reason: 'Withdrawal amount exceeds the available seller balance.' };
+  }
+  return { valid: true };
+}
