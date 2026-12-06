@@ -16,6 +16,13 @@ export default async function handler(req: any, res: any) {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const planId: WhopPlanId = body.planId === 'pro' || body.planId === 'studio' || body.planId === 'starter' ? body.planId : 'starter';
     const userId = user.uid;
+    const existingSub = await adminDb().collection('subscriptions').doc(userId).get();
+    const existingData = existingSub.data();
+    if (planId !== 'starter' && existingSub.exists &&
+        existingData?.planId !== 'starter' &&
+        (existingData?.status === 'active' || existingData?.status === 'paused')) {
+      return res.status(409).json({ error: 'Cancel your current paid Whop membership before starting another plan, to avoid duplicate billing.' });
+    }
     if (planId !== 'starter' && !isWhopLiveConfigured()) {
       return res.status(503).json({ error: 'Whop live setup is incomplete. Check WHOP_API_KEY and WHOP_COMPANY_ID in Vercel Production environment.' });
     }
