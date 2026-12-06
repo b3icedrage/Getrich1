@@ -58,7 +58,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       return { status: 'not_ready', reason: 'Only a valid seller account with a published professional profile can receive payouts.' };
     }
     const destinationId = String(providerData?.whopConnectedAccountId ?? '');
-    if (!/^biz_[A-Za-z0-9]+$/.test(destinationId)) {
+    if (!/^biz_[A-Za-z0-9_-]{3,}$/.test(destinationId)) {
       await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       await db.collection('notifications').doc(bookingId + '_payout_action_required').set({
         id: bookingId + '_payout_action_required', recipientId: String(booking!.providerOwnerId), bookingId,
