@@ -8,7 +8,6 @@ import {
   type BookingDeliveryMode,
   type ProviderProfile,
   type ServiceBooking,
-  type WhopPlanId,
 } from '../utils/marketplace';
 
 interface ProviderDetailModalProps {
