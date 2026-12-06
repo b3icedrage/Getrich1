@@ -82,6 +82,35 @@ export default async function handler(req: any, res: any) {
 
     const db = adminDb();
 
+    // A verified renewal payment keeps an existing paid membership active.
+    // Remember the payment ID so webhook retries cannot extend the period twice.
+    const paidMembershipId = String(payment.membership_id ?? '');
+    if (/^mem_[A-Za-z0-9]+$/.test(paidMembershipId)) {
+      const existingSubs = await db.collection('subscriptions')
+        .where('whopMembershipId', '==', paidMembershipId).limit(1).get();
+      if (!existingSubs.empty) {
+        const subDoc = existingSubs.docs[0];
+        const sub = subDoc.data();
+        const paidCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
+        if (paidCents === Number(sub.monthlyPriceCents) &&
+            String(sub.lastWhopPaymentId ?? '') !== String(payment.id ?? event.data!.id)) {
+          const now = new Date();
+          await subDoc.ref.update({
+            status: 'active',
+            currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            lastWhopPaymentId: String(payment.id ?? event.data!.id),
+            updatedAt: now,
+          });
+          const providerRef = db.collection('providers').doc(String(sub.userId));
+          const providerSnap = await providerRef.get();
+          if (providerSnap.exists && providerSnap.data()?.ownerId === String(sub.userId)) {
+            await providerRef.update({ whopPlanTier: String(sub.planId), updatedAt: now });
+          }
+          return res.status(200).json({ received: true, subscriptionStatus: 'active', renewal: true });
+        }
+      }
+    }
+
     // Subscription checkout sessions are created server-side and bind the
     // checkout ID to one seller, plan, and exact expected amount.
     const subscriptionCheckoutRef = db.collection('subscriptionCheckouts').doc(checkoutId);
