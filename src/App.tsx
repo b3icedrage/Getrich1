@@ -1065,7 +1065,6 @@ function MarketplaceApp() {
       <ProviderDetailModal
         key={selectedProvider?.id ?? 'none'}
         provider={selectedProvider}
-        clientPlanId={subscription.planId}
         clientId={activeUserId}
         clientName={activeUserName}
         clientEmail={firebaseUser?.email ?? ''}
