@@ -13,7 +13,6 @@ import {
 
 interface ProviderDetailModalProps {
   provider: ProviderProfile | null;
-  clientPlanId: WhopPlanId;
   clientId: string;
   clientName: string;
   clientEmail?: string;
@@ -43,7 +42,6 @@ interface CheckoutSessionResponse {
 
 export function ProviderDetailModal({
   provider,
-  clientPlanId,
   clientId,
   clientName,
   clientEmail,
@@ -76,7 +74,7 @@ export function ProviderDetailModal({
   const pricing = calculateBookingPricing(
     provider.hourlyRate,
     durationHours,
-    clientPlanId
+    provider.whopPlanTier
   );
 
   const initials = provider.fullName
@@ -281,7 +279,7 @@ export function ProviderDetailModal({
                       </span>
                     </div>
                     <div className="flex justify-between text-slate-400">
-                      <span>Whop fee ({checkoutSession.feeRatePercent}%)</span>
+                      <span>Platform fee withheld from seller ({checkoutSession.feeRatePercent}%)</span>
                       <span className="font-mono tabular-nums">
                         {formatCurrencyCents(checkoutSession.platformFeeCents)}
                       </span>
@@ -467,17 +465,21 @@ export function ProviderDetailModal({
                   </div>
                   <div className="flex justify-between text-slate-400">
                     <span>
-                      Whop fee ({pricing.feeRatePercent}% · {clientPlanId} plan)
+                      Platform fee withheld from seller ({pricing.feeRatePercent}% · {provider.whopPlanTier} plan)
                     </span>
                     <span className="font-mono tabular-nums">
                       {formatCurrencyCents(pricing.platformFeeCents)}
                     </span>
                   </div>
                   <div className="flex justify-between font-semibold text-sm text-[#F8FAFC] pt-1.5 border-t border-white/10">
-                    <span>Estimated Total</span>
+                    <span>Buyer pays</span>
                     <span className="font-mono tabular-nums">
                       {formatCurrencyCents(pricing.totalCents)}
                     </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-300 pt-1">
+                    <span>Seller receives after platform fee</span>
+                    <span className="font-mono tabular-nums">{formatCurrencyCents(pricing.sellerNetCents)}</span>
                   </div>
                 </div>
 
