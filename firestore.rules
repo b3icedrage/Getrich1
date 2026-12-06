@@ -224,6 +224,7 @@ service cloud.firestore {
         && providerId == request.auth.uid
         && incoming().id == providerId
         && incoming().ownerId == request.auth.uid
+        && incoming().whopPlanTier == 'starter'
         && incoming().completedBookings == 0
         && incoming().rating == 0
         && incoming().createdAt == request.time
