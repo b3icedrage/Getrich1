@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { calculateMarketplaceSplit, calculateSellerNetCents, resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
+import { calculateMarketplaceSplit, calculateSellerNetCents, resolvePayoutSettlementStatus, validateWithdrawalRequest } from '../../shared/marketplace-ledger.js';
 import assert from 'node:assert/strict';
 import {
   calculateBookingPricing,
@@ -190,4 +190,11 @@ test('payout status remains processing until Whop confirms settlement', () => {
   assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'processing'), 'processing');
   assert.equal(resolvePayoutSettlementStatus('transfer.completed', 'succeeded'), 'paid');
   assert.equal(resolvePayoutSettlementStatus('transfer.failed', 'failed'), 'failed');
+});
+
+test('simulated withdrawal validation accepts available amounts and rejects invalid requests', () => {
+  assert.deepEqual(validateWithdrawalRequest(9_200, 5_000), { valid: true });
+  assert.equal(validateWithdrawalRequest(9_200, 0).valid, false);
+  assert.equal(validateWithdrawalRequest(9_200, 9_201).valid, false);
+  assert.equal(validateWithdrawalRequest(-1, 100).valid, false);
 });
