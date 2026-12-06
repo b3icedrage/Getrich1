@@ -584,6 +584,15 @@ function MarketplaceApp() {
           handleFirestoreError(err, OperationType.UPDATE, `providers/${firebaseUser.uid}`);
         }
       }
+      try {
+        const token = await firebaseUser.getIdToken();
+        await fetch('/api/whop/subscriptions/sync-provider', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (syncError) {
+        console.warn('Seller subscription tier will sync on the next profile refresh:', syncError);
+      }
       setFirstTimeOnboarding(false);
       return;
     }
