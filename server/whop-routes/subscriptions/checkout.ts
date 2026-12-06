@@ -1,4 +1,4 @@
-import { FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 import {
   createWhopSubscriptionCheckout,
   isWhopLiveConfigured,
@@ -22,6 +22,16 @@ export default async function handler(req: any, res: any) {
     const appUrl = process.env.APP_URL?.trim() || `https://${req.headers.host}`;
     const session: WhopCheckoutSession = await createWhopSubscriptionCheckout({ planId, userId, redirectUrl: appUrl });
     if (planId !== 'starter' && !session.checkoutUrl) return res.status(502).json({ error: 'Whop did not return a hosted checkout URL.' });
+    if (planId !== 'starter') {
+      await adminDb().collection('subscriptionCheckouts').doc(session.checkoutId).create({
+        checkoutId: session.checkoutId,
+        userId,
+        planId,
+        amountCents: session.amountCents,
+        status: 'pending',
+        createdAt: new Date(),
+      });
+    }
     return res.status(201).json(session);
   } catch (err) {
     if (err instanceof FirebaseRequestAuthError) {
