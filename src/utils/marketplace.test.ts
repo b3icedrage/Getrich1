@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { calculateMarketplaceSplit, calculateSellerNetCents, resolvePayoutSettlementStatus, validateWithdrawalRequest } from '../../shared/marketplace-ledger.js';
+import { calculateMarketplaceSplit, calculateSellerNetCents, resolveActiveSellerPlan, resolvePayoutSettlementStatus, validateWithdrawalRequest } from '../../shared/marketplace-ledger.js';
 import assert from 'node:assert/strict';
 import {
   calculateBookingPricing,
@@ -197,4 +197,14 @@ test('simulated withdrawal validation accepts available amounts and rejects inva
   assert.equal(validateWithdrawalRequest(9_200, 0).valid, false);
   assert.equal(validateWithdrawalRequest(9_200, 9_201).valid, false);
   assert.equal(validateWithdrawalRequest(-1, 100).valid, false);
+});
+
+
+test('resolveActiveSellerPlan uses only a current active subscription and falls back to Starter', () => {
+  const now = Date.parse('2026-12-06T00:00:00.000Z');
+  assert.equal(resolveActiveSellerPlan({ planId: 'pro', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'pro');
+  assert.equal(resolveActiveSellerPlan({ planId: 'studio', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'studio');
+  assert.equal(resolveActiveSellerPlan({ planId: 'studio', status: 'cancelled', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'starter');
+  assert.equal(resolveActiveSellerPlan({ planId: 'pro', status: 'active', currentPeriodEnd: '2026-12-05T00:00:00.000Z' }, now), 'starter');
+  assert.equal(resolveActiveSellerPlan({ planId: 'gold', status: 'active', currentPeriodEnd: '2027-01-06T00:00:00.000Z' }, now), 'starter');
 });
