@@ -30,6 +30,9 @@ export interface WhopWebhookHeaders {
 }
 
 export function isWhopLiveConfigured(): boolean {
+  // Preview deployments explicitly configured for Whop Sandbox must never
+  // be labelled or treated as live, even when Sandbox credentials exist.
+  if (process.env.WHOP_SANDBOX?.trim().toLowerCase() === 'true') return false;
   return Boolean(process.env.WHOP_API_KEY?.trim() && process.env.WHOP_COMPANY_ID?.trim());
 }
 
