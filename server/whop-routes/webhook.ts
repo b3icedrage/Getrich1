@@ -1,6 +1,7 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
 import { getWhopApiBaseUrl, verifyWhopWebhookSignature } from '../../server/whop.js';
 import { transferBookingToSeller } from '../../server/payouts.js';
+import { resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -32,9 +33,10 @@ export default async function handler(req: any, res: any) {
       }
       const db = adminDb();
       const bookingRef = db.collection('bookings').doc(bookingId);
-      const completed = event.type === 'transfer.completed' && event.data.status === 'succeeded';
-      const failed = event.type === 'transfer.failed' || event.data.status === 'failed';
-      if (!completed && !failed) return res.status(200).json({ received: true, ignored: true });
+      const settlementStatus = resolvePayoutSettlementStatus(event.type, event.data.status);
+      const completed = settlementStatus === 'paid';
+      const failed = settlementStatus === 'failed';
+      if (settlementStatus === 'processing') return res.status(200).json({ received: true, ignored: true });
       await db.runTransaction(async (tx) => {
         const fresh = await tx.get(bookingRef);
         if (!fresh.exists) return;
