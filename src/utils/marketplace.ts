@@ -152,6 +152,7 @@ export interface BookingPricing {
   platformFeeCents: number;
   totalCents: number;
   feeRatePercent: number;
+  sellerNetCents: number;
 }
 
 export function calculateBookingPricing(
@@ -167,8 +168,11 @@ export function calculateBookingPricing(
   return {
     subtotalCents,
     platformFeeCents,
-    totalCents: subtotalCents + platformFeeCents,
+    // The buyer pays the agreed service subtotal. The platform fee is withheld
+    // from the seller's share, not added as a buyer surcharge.
+    totalCents: subtotalCents,
     feeRatePercent: plan.bookingFeePercent,
+    sellerNetCents: Math.max(0, subtotalCents - platformFeeCents),
   };
 }
 
