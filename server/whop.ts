@@ -29,11 +29,12 @@ export interface WhopWebhookHeaders {
   webhookSignature: string;
 }
 
-export function isWhopLiveConfigured(): boolean {
-  // Preview deployments explicitly configured for Whop Sandbox must never
-  // be labelled or treated as live, even when Sandbox credentials exist.
-  if (process.env.WHOP_SANDBOX?.trim().toLowerCase() === 'true') return false;
+export function isWhopConfigured(): boolean {
   return Boolean(process.env.WHOP_API_KEY?.trim() && process.env.WHOP_COMPANY_ID?.trim());
+}
+
+export function isWhopLiveConfigured(): boolean {
+  return isWhopConfigured() && process.env.WHOP_SANDBOX?.trim().toLowerCase() !== 'true';
 }
 
 export function verifyWhopWebhookSignature(
@@ -354,7 +355,7 @@ export async function createWhopBookingCheckout(params: {
 
     return {
       checkoutId: data.id,
-      mode: 'live',
+      mode: isWhopLiveConfigured() ? 'live' : 'sandbox',
       kind: 'booking',
       checkoutUrl: safeCheckoutUrl,
       verificationToken: createCheckoutVerificationToken(data.id, pricing.totalCents),
