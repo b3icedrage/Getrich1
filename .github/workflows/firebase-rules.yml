@@ -1,8 +1,16 @@
 name: Deploy Firebase security rules
 
 on:
-  # Deliberately manual: publishing app code must not silently change live
-  # Firestore/Storage authorization for existing users.
+  # Deploy reviewed Firebase rules whenever their source or deploy config changes.
+  # Ordinary application-only commits do not change live authorization.
+  push:
+    branches:
+      - main
+    paths:
+      - 'firestore.rules'
+      - 'storage.rules'
+      - 'firebase.json'
+      - '.github/workflows/firebase-rules.yml'
   workflow_dispatch:
 
 permissions:
