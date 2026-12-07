@@ -45,6 +45,10 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
   const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [diagnostic, setDiagnostic] = useState<{
+    id?: string; route?: string; stage?: string; file?: string; line?: number | null;
+    function?: string; httpStatus?: number; passed?: string[]; failed?: string; nextAction?: string;
+  } | null>(null);
   const [ledger, setLedger] = useState<{ earnedCents: number; reservedCents: number; availableCents: number; history: Array<{ id: string; amountCents: number; status: string; createdAt: string | null }> } | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
@@ -59,18 +63,35 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Whop request failed.');
+    if (!response.ok) {
+      const failure = new Error(data.error || `Request failed (HTTP ${response.status}). Response was not valid JSON or did not include an error message.`) as Error & { diagnostics?: typeof diagnostic };
+      failure.diagnostics = data.diagnostics ?? {
+        id: `HTTP-${Date.now().toString(36)}`,
+        route: path,
+        stage: 'HTTP response / route handling',
+        file: 'api/whop/[...path].ts or deployed route handler',
+        line: null,
+        function: 'authorizedFetch',
+        httpStatus: response.status,
+        passed: ['Browser request was sent.', `Server returned HTTP ${response.status}.`],
+        failed: data.error || 'Server did not return a structured diagnostic.',
+        nextAction: 'Check Vercel deployment status and server runtime logs for this route.',
+      };
+      throw failure;
+    }
     return data;
   };
 
   const setup = async () => {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setDiagnostic(null);
     try {
       const data = await authorizedFetch('/api/whop/seller/onboard', { country });
       setCompanyId(String(data.companyId));
       await syncStatus(String(data.companyId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not connect Whop.');
+      const failure = e as Error & { diagnostics?: typeof diagnostic };
+      setError(failure.message || 'Could not connect Whop.');
+      setDiagnostic(failure.diagnostics ?? null);
     } finally { setBusy(false); }
   };
 
@@ -192,7 +213,22 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
           <SellerPayoutEmbed companyId={companyId} user={user} onRefresh={syncStatus} />
         </>
       )}
-      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && (
+        <div className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-950" role="alert">
+          <p className="text-sm font-semibold">{error}</p>
+          {diagnostic ? (
+            <div className="space-y-2 text-xs">
+              <p><strong>Diagnostic:</strong> {diagnostic.id || 'No ID'} · HTTP {diagnostic.httpStatus ?? 'unknown'}</p>
+              <p><strong>Route:</strong> {diagnostic.route || 'unknown'}</p>
+              <p><strong>Failed stage:</strong> {diagnostic.stage || 'unknown'}</p>
+              <p><strong>Source:</strong> {diagnostic.file || 'not reported'}{diagnostic.line ? `:${diagnostic.line}` : ' (line unavailable)'} · {diagnostic.function || 'unknown function'}</p>
+              {Boolean(diagnostic.passed?.length) && <div><strong>Passed checks:</strong><ul className="ml-5 list-disc">{diagnostic.passed?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+              <p><strong>Failed check:</strong> {diagnostic.failed || error}</p>
+              <p><strong>Next action:</strong> {diagnostic.nextAction || 'Inspect the route and server logs.'}</p>
+            </div>
+          ) : <p className="text-xs">No structured diagnostic was returned. Check the matching Vercel request log.</p>}
+        </div>
+      )}
       <p className="text-xs leading-5 text-zinc-500">After buyer payment is verified, Getrich1 transfers the seller's share to this connected Whop account. The seller can then withdraw using the payout method enabled by Whop. Availability and approval depend on Whop's verification and country rules.</p>
     </section>
   );
