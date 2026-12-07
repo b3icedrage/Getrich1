@@ -374,10 +374,12 @@ service cloud.firestore {
       function bookingData() {
         return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
       }
+      // Participants may always read delivery metadata. File access itself is
+      // separately enforced by Storage rules, including payment and expiry checks.
+      // Keeping expiry out of this query rule prevents one legacy/malformed metadata
+      // record from denying the entire deliverables list.
       allow get, list: if isSignedIn()
-        && (bookingData().clientId == request.auth.uid || bookingData().providerOwnerId == request.auth.uid)
-        && resource.data.expiresAt is timestamp
-        && resource.data.expiresAt > request.time;
+        && (bookingData().clientId == request.auth.uid || bookingData().providerOwnerId == request.auth.uid);
       allow create: if isVerifiedUser()
         && bookingData().providerOwnerId == request.auth.uid
         && bookingData().status == 'confirmed'
