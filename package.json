@@ -29,7 +29,8 @@
     "firebase-admin": "^13.5.0",
     "@whop/sdk": "^2.8.1",
     "@whop/embedded-components-react-js": "^1.0.0",
-    "@whop/embedded-components-vanilla-js": "^1.0.0"
+    "@whop/embedded-components-vanilla-js": "^1.0.0",
+    "@supabase/supabase-js": "^2.57.4"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
