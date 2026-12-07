@@ -7,7 +7,7 @@ export default async function handler(req: any, res: any) {
     const user = await verifyFirebaseRequest(req);
     const bookingId = String(req.body?.bookingId ?? '');
     const fileId = String(req.body?.fileId ?? '');
-    if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId) || !/^file_[A-Za-z0-9_-]+$/.test(fileId)) return res.status(400).json({ error: 'Invalid booking or file ID.' });
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(bookingId) || !/^file_[A-Za-z0-9_-]+$/.test(fileId)) return res.status(400).json({ error: 'Invalid booking or file ID.' });
     const bookingSnap = await adminDb().collection('bookings').doc(bookingId).get();
     if (!bookingSnap.exists) return res.status(404).json({ error: 'Booking not found.' });
     const booking = bookingSnap.data()!;
