@@ -149,7 +149,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
             const review = bestReview(provider, reviews);
             const tier = provider.whopPlanTier ?? 'starter';
             return (
-              <article key={provider.id} className="group overflow-hidden rounded-2xl border border-slate-800 bg-[#151C2C] text-left shadow-sm transition hover:border-emerald-500/40 hover:shadow-lg md:rounded-xl md:border-slate-200 md:bg-white md:hover:border-slate-200"><button type="button" onClick={() => onSelectProvider(provider)} className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
+              <article key={provider.id} className="group overflow-hidden rounded-2xl border border-slate-800 bg-[#151C2C] text-left shadow-sm transition hover:border-emerald-500/40 hover:shadow-lg md:rounded-xl md:border-slate-200 md:bg-white md:hover:border-slate-200"><button type="button" onClick={() => { if (!isOwnService) onSelectProvider(provider); }} className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
                 <div className="min-h-[104px] bg-slate-900 p-4 text-white md:bg-slate-800">
                   <p className="text-sm leading-relaxed text-slate-100">{review ? `“${review.comment}”` : '“A client review will appear here once this provider has received verified feedback.”'}</p>
                   {review && <p className="mt-2 text-[11px] font-medium text-slate-400 md:text-slate-300">— {review.reviewerName}</p>}
