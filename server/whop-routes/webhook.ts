@@ -94,9 +94,11 @@ export default async function handler(req: any, res: any) {
         !Number.isFinite(refundedAmount) || refundedAmount > 0 || payment.auto_refunded === true) {
       return res.status(200).json({ received: true, ignored: true });
     }
-    const checkoutId = String(payment.checkout_configuration_id ?? '');
-    if (!checkoutId) return res.status(200).json({ received: true, ignored: true });
-
+    const metadata = payment.metadata ?? {};
+    // Current Whop payment webhook payloads may omit checkout_configuration_id.
+    // The signed metadata below is written by our server when creating checkout.
+    const checkoutId = String(payment.checkout_configuration_id ?? metadata.checkout_configuration_id ?? '');
+    const metadataBookingId = String(metadata.booking_id ?? '');
     const db = adminDb();
 
     // A verified renewal payment keeps an existing paid membership active.
@@ -130,11 +132,31 @@ export default async function handler(req: any, res: any) {
 
     // Subscription checkout sessions are created server-side and bind the
     // checkout ID to one seller, plan, and exact expected amount.
-    const subscriptionCheckoutRef = db.collection('subscriptionCheckouts').doc(checkoutId);
-    const subscriptionCheckoutSnap = await subscriptionCheckoutRef.get();
-    if (subscriptionCheckoutSnap.exists) {
+    let subscriptionCheckoutRef: any;
+    let subscriptionCheckoutSnap: any;
+    if (checkoutId) {
+      subscriptionCheckoutRef = db.collection('subscriptionCheckouts').doc(checkoutId);
+      subscriptionCheckoutSnap = await subscriptionCheckoutRef.get();
+    }
+    if (!subscriptionCheckoutSnap?.exists && metadata.user_id && metadata.plan_id) {
+      // Fallback for Whop webhook versions that omit checkout_configuration_id:
+      // resolve only one pending server-created checkout for this user and plan.
+      const pendingCandidates = await db.collection('subscriptionCheckouts')
+        .where('userId', '==', String(metadata.user_id)).limit(10).get();
+      const exactCandidates = pendingCandidates.docs.filter((doc: any) => {
+        const item = doc.data();
+        return item.status === 'pending' &&
+          item.planId === String(metadata.plan_id) &&
+          Number(item.amountCents) === Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
+      });
+      if (exactCandidates.length === 1) {
+        subscriptionCheckoutSnap = exactCandidates[0];
+        subscriptionCheckoutRef = exactCandidates[0].ref;
+      }
+    }
+    if (subscriptionCheckoutSnap?.exists) {
       const pending = subscriptionCheckoutSnap.data()!;
-      const metadata = payment.metadata ?? {};
+      const resolvedCheckoutId = checkoutId || subscriptionCheckoutSnap.id;
       const userId = String(pending.userId ?? '');
       const planId = String(pending.planId ?? '');
       const membershipId = String(payment.membership_id ?? '');
@@ -160,7 +182,7 @@ export default async function handler(req: any, res: any) {
           userId,
           planId,
           whopMembershipId: membershipId,
-          whopCheckoutId: checkoutId,
+          whopCheckoutId: resolvedCheckoutId,
           status: 'active',
           monthlyPriceCents: Number(pending.amountCents),
           currentPeriodEnd: periodEnd,
@@ -183,13 +205,27 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ received: true, subscriptionStatus: 'active', planId });
     }
 
-    const matches = await db.collection('bookings').where('whopCheckoutId', '==', checkoutId).limit(1).get();
-    if (matches.empty) return res.status(200).json({ received: true, ignored: true });
-    const bookingRef = matches.docs[0].ref;
-    const booking = matches.docs[0].data();
+    let bookingRef: any;
+    let booking: Record<string, any> | undefined;
+    if (metadataBookingId && /^bk_[A-Za-z0-9_-]+$/.test(metadataBookingId)) {
+      const bookingSnap = await db.collection('bookings').doc(metadataBookingId).get();
+      if (bookingSnap.exists) {
+        bookingRef = bookingSnap.ref;
+        booking = bookingSnap.data();
+      }
+    } else if (checkoutId) {
+      const matches = await db.collection('bookings').where('whopCheckoutId', '==', checkoutId).limit(1).get();
+      if (!matches.empty) {
+        bookingRef = matches.docs[0].ref;
+        booking = matches.docs[0].data();
+      }
+    }
+    if (!bookingRef || !booking) return res.status(200).json({ received: true, ignored: true });
     const amountCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
     const currency = String(payment.currency ?? payment.amount_charged?.currency ?? '').toLowerCase();
-    if (amountCents !== Number(booking.totalCents) || currency !== 'usd' || booking.status !== 'delivered') {
+    if ((checkoutId && booking.whopCheckoutId !== checkoutId) ||
+        !booking.whopCheckoutId || booking.whopCheckoutId === 'pending_payment' ||
+        amountCents !== Number(booking.totalCents) || currency !== 'usd' || booking.status !== 'delivered') {
       return res.status(200).json({ received: true, ignored: true });
     }
 
@@ -197,7 +233,7 @@ export default async function handler(req: any, res: any) {
       const fresh = await tx.get(bookingRef);
       if (!fresh.exists) return;
       const current = fresh.data()!;
-      if (current.whopCheckoutId === checkoutId && current.paymentStatus !== 'paid') {
+      if (current.whopCheckoutId === booking!.whopCheckoutId && current.paymentStatus !== 'paid') {
         tx.update(bookingRef, {
           paymentStatus: 'paid',
           whopPaymentId: String(payment.id ?? event.data!.id),
