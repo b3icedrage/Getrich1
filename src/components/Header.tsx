@@ -46,7 +46,7 @@ export function Header({ activeTab, onNavigate, isSignedIn, hasProfile, isSeller
           </div>
           <nav aria-label="Main navigation" className="flex items-center gap-1">
             {navItems.map(({ id, label, Icon }) => <button key={id} type="button" onClick={() => onNavigate(id)} aria-current={activeTab === id ? 'page' : undefined} className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${activeTab === id ? 'bg-indigo-500/15 text-indigo-200' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}><Icon className="h-4 w-4" />{label}</button>)}
-            {isSeller && hasProfile && <button type="button" onClick={() => onNavigate('profile')} className="rounded-full px-3 py-2 text-sm font-semibold text-slate-400 hover:bg-white/5">My profile</button>}
+            {isSeller && <button type="button" onClick={() => onNavigate('profile')} aria-current={activeTab === 'profile' ? 'page' : undefined} className={`rounded-full px-3 py-2 text-sm font-semibold ${activeTab === 'profile' ? 'bg-indigo-500/15 text-indigo-200' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>Seller Profile</button>}
           </nav>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => onNavigate('notifications')} aria-label="Notifications" className="relative rounded-full p-2 text-slate-400 hover:bg-[#151C2C]"><Bell className="h-5 w-5" />{unreadNotifications > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />}</button>
