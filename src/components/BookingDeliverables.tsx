@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { auth, collection, db, getBlob, onSnapshot, ref, storage, Timestamp, uploadBytes, doc, setDoc, serverTimestamp } from '../firebase';
+import { createClient } from '@supabase/supabase-js';
+import { auth, collection, db, onSnapshot, Timestamp, doc, setDoc, serverTimestamp } from '../firebase';
 import type { ServiceBooking } from '../utils/marketplace';
+
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+);
 
 interface Deliverable {
   id: string;
@@ -51,26 +57,29 @@ export function BookingDeliverables({
     }
     setUploading(true);
     setError('');
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
     try {
       const user = auth.currentUser;
       if (!user) throw new Error('Sign in again before uploading work.');
       const idToken = await user.getIdToken();
-      const prepareResponse = await fetch('/api/bookings/prepare-upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
-        body: JSON.stringify({ bookingId: booking.id }),
-      });
-      const prepareResult = await prepareResponse.json().catch(() => ({}));
-      if (!prepareResponse.ok) throw new Error(prepareResult.error || 'Could not authorize this upload.');
+      let latestExpiry = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
       for (const file of filesToUpload) {
         const fileId = 'file_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'delivery';
-        const storagePath = 'bookings/' + booking.id + '/' + fileId + '/' + safeName;
-        await uploadBytes(ref(storage, storagePath), file, {
-          contentType: file.type || 'application/octet-stream',
-          customMetadata: { bookingId: booking.id, fileId },
+        const prepareResponse = await fetch('/api/bookings/prepare-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+          body: JSON.stringify({ bookingId: booking.id, fileId, fileName: file.name, size: file.size }),
         });
+        const prepareResult = await prepareResponse.json().catch(() => ({}));
+        if (!prepareResponse.ok) throw new Error(prepareResult.error || 'Could not authorize this upload.');
+        const storagePath = String(prepareResult.path);
+        const expiresAt = new Date(prepareResult.expiresAt);
+        if (!storagePath || !prepareResult.token || Number.isNaN(expiresAt.getTime())) throw new Error('Upload authorization returned incomplete file details.');
+        const { error: uploadError } = await supabase.storage.from('oryveka-deliverables')
+          .uploadToSignedUrl(storagePath, String(prepareResult.token), file, {
+            contentType: file.type || 'application/octet-stream',
+            upsert: false,
+          });
+        if (uploadError) throw uploadError;
         await setDoc(doc(db, 'bookings', booking.id, 'deliverables', fileId), {
           fileName: file.name.slice(0, 180),
           storagePath,
@@ -85,11 +94,12 @@ export function BookingDeliverables({
           body: JSON.stringify({ bookingId: booking.id, fileId }),
         });
         const registerResult = await registerResponse.json().catch(() => ({}));
-        if (!registerResponse.ok) throw new Error(registerResult.error || 'Could not secure the uploaded file.');
+        if (!registerResponse.ok) throw new Error(registerResult.error || 'Could not register the uploaded file.');
+        latestExpiry = expiresAt;
       }
-      await onSellerDelivered(booking.id, expiresAt);
+      await onSellerDelivered(booking.id, latestExpiry);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed. Some files may have been saved; review the list before retrying.');
+      setError(e instanceof Error ? e.message : 'Upload failed. Review the file list before retrying.');
     } finally {
       setUploading(false);
     }
@@ -99,15 +109,33 @@ export function BookingDeliverables({
     setDownloadingId(item.id);
     setError('');
     try {
-      const blob = await getBlob(ref(storage, item.storagePath));
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in again before downloading.');
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/bookings/download-deliverable', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+        body: JSON.stringify({ bookingId: booking.id, fileId: item.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.url) throw new Error(result.error || 'Could not prepare this download.');
+      const fileResponse = await fetch(String(result.url));
+      if (!fileResponse.ok) throw new Error('The file download did not complete successfully.');
+      const blob = await fileResponse.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = item.fileName;
       anchor.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setError('This file is unavailable. It may be awaiting payment or past its 72-hour retention period.');
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const confirmResponse = await fetch('/api/bookings/confirm-deliverable-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
+        body: JSON.stringify({ bookingId: booking.id, fileId: item.id }),
+      });
+      if (!confirmResponse.ok) console.warn('Downloaded file, but access confirmation could not be recorded.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'This file is unavailable. It may have expired after 20 days without access.');
     } finally {
       setDownloadingId('');
     }
@@ -118,7 +146,7 @@ export function BookingDeliverables({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-zinc-800">Work files</span>
         {booking.status === 'delivered' && booking.deliverablesExpireAtIso && (
-          <span className="text-[11px] text-zinc-500">Available until {new Date(booking.deliverablesExpireAtIso).toLocaleString()}</span>
+          <span className="text-[11px] text-zinc-500">20-day first-access window ends {new Date(booking.deliverablesExpireAtIso).toLocaleString()}</span>
         )}
       </div>
       {files.map((item) => (
