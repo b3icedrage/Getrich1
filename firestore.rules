@@ -197,7 +197,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidUser(incoming())
         && (
           isAdmin() ||
@@ -218,7 +218,6 @@ service cloud.firestore {
       allow get: if isValidId(providerId) && (existing().isActive == true || (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
       allow list: if isAdmin() || resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(providerId)
-        && isVerifiedUser()
         && isSeller()
         && isValidProvider(incoming())
         && providerId == request.auth.uid
@@ -230,7 +229,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(providerId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidProvider(incoming())
         && (
           isAdmin() ||
