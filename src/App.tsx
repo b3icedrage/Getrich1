@@ -485,7 +485,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    if ((tab === 'profile' || tab === 'payouts') && userRole !== 'seller') {
+    if (tab === 'payouts' && userRole !== 'seller') {
       setActiveTab('home');
       return;
     }
@@ -514,6 +514,33 @@ function MarketplaceApp() {
     if (!auth.currentUser?.emailVerified) {
       throw new Error('Your email is not verified yet. Open the verification email and tap its link, then try again.');
     }
+  };
+
+  const handleSwitchRole = async (nextRole: 'buyer' | 'seller') => {
+    if (!firebaseUser) throw new Error('Sign in to change your account type.');
+    if (nextRole === userRole) return;
+
+    const userRef = doc(db, 'users', firebaseUser.uid);
+    const providerRef = doc(db, 'providers', firebaseUser.uid);
+
+    // Deactivate an existing public service post before removing seller privileges.
+    if (nextRole === 'buyer') {
+      const providerSnap = await getDoc(providerRef);
+      if (providerSnap.exists() && providerSnap.data().isActive === true) {
+        await updateDoc(providerRef, { isActive: false, updatedAt: serverTimestamp() });
+      }
+    }
+
+    await updateDoc(userRef, {
+      role: nextRole,
+      onboardingCompleted: nextRole === 'buyer' ? true : Boolean(currentUserProfile),
+      updatedAt: serverTimestamp(),
+    });
+
+    setUserRole(nextRole);
+    setFirstTimeOnboarding(nextRole === 'seller' && !currentUserProfile);
+    setActiveTab('profile');
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleSaveProfile = async (profileData: {
@@ -907,6 +934,8 @@ function MarketplaceApp() {
         {activeTab === 'profile' && userRole === 'seller' && (
           <ProfileOnboardingView
             existingProfile={currentUserProfile}
+            userRole={userRole}
+            onSwitchRole={handleSwitchRole}
             defaultFullName={activeUserName === 'Preview Member' ? '' : activeUserName}
             activePlanId={subscription.planId}
             isFirstTimePrompt={firstTimeOnboarding && !currentUserProfile}
