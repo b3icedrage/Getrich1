@@ -138,7 +138,7 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
       ) : !companyId ? (
         <div className="rounded-xl border border-zinc-200 bg-white p-6">
           <label className="block text-xs font-medium text-zinc-700">Seller's country</label>
-          <select value={country} onChange={(e) => setCountry(e.target.value)} className="mt-2 w-full max-w-xs rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm">
+          <select value={country} onChange={(e) => setCountry(e.target.value)} className="mt-2 w-full max-w-xs rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900">
             <option value="KE">Kenya</option>
             <option value="US">United States</option>
             <option value="GB">United Kingdom</option>
