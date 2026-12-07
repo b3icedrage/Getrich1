@@ -19,9 +19,10 @@ export async function ensureDeliverablesBucket() {
   const { data, error } = await client.storage.listBuckets();
   if (error) throw error;
   if (data.some((bucket) => bucket.name === DELIVERABLES_BUCKET)) return;
+  // Inherit the project's global limit. A bucket-level 100 MB limit is rejected
+  // on projects whose global cap is 50 MB (including the Supabase Free plan).
   const { error: createError } = await client.storage.createBucket(DELIVERABLES_BUCKET, {
     public: false,
-    fileSizeLimit: 104857600,
   });
   if (createError && !/already exists/i.test(createError.message)) throw createError;
 }
