@@ -258,6 +258,7 @@ export function ProviderDetailModal({
                 <button type="button" onClick={() => void onDeleteOwnService(provider.id).catch((error) => window.alert(error instanceof Error ? error.message : 'Could not delete service.'))} className="w-full rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-200 hover:bg-rose-500/20">Delete Service</button>
               </div>
             ) : (
+            <>
             <div className="flex items-baseline justify-between mb-6 pb-4 border-b border-white/10">
               <div>
                 <span className="text-xs text-slate-400 block">Standard Rate</span>
@@ -513,6 +514,7 @@ export function ProviderDetailModal({
                 </p>
               </form>
             )}
+            </>
             )}
           </div>
         </div>
