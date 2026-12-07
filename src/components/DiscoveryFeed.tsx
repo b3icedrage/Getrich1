@@ -11,6 +11,9 @@ interface DiscoveryFeedProps {
   filters: DirectoryFilters;
   onFiltersChange: (next: DirectoryFilters) => void;
   onSelectProvider: (provider: ProviderProfile) => void;
+  currentUserId: string;
+  onEditOwnService: () => void;
+  onDeleteOwnService: (providerId: string) => Promise<void>;
 }
 
 const categoryChips: { label: string; value: 'All' | ServiceCategory }[] = [
@@ -37,7 +40,7 @@ function bestReview(provider: ProviderProfile, reviews: ReviewFeedItem[]) {
   return reviews.filter((review) => review.providerName.toLowerCase() === provider.fullName.toLowerCase()).sort((a, b) => b.rating - a.rating)[0];
 }
 
-export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, onFiltersChange, onSelectProvider }: DiscoveryFeedProps) {
+export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, onFiltersChange, onSelectProvider, currentUserId, onEditOwnService, onDeleteOwnService }: DiscoveryFeedProps) {
   const [savedProviderIds, setSavedProviderIds] = useState<string[]>(() => {
     try {
       const stored = window.localStorage.getItem('guildwork:saved-providers');
@@ -142,6 +145,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
           {visibleProviders.map((provider) => {
+            const isOwnService = Boolean(currentUserId) && provider.ownerId === currentUserId;
             const review = bestReview(provider, reviews);
             const tier = provider.whopPlanTier ?? 'starter';
             return (
@@ -168,6 +172,12 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                 </div>
                 <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-indigo-300" />View service & book</span></div>
               </button>
+              {isOwnService ? (
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
+                  <button type="button" onClick={onEditOwnService} className="min-h-10 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Edit Service</button>
+                  <button type="button" onClick={() => void onDeleteOwnService(provider.id).catch((error) => window.alert(error instanceof Error ? error.message : 'Could not delete service.'))} className="min-h-10 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20">Delete Service</button>
+                </div>
+              ) : (
               <div className="flex items-center justify-between border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
                 <span className="text-[11px] text-slate-400 md:text-slate-500">Keep this professional on your shortlist</span>
                 <button type="button" onClick={() => toggleSavedProvider(provider.id)} aria-pressed={savedProviderIds.includes(provider.id)} aria-label={savedProviderIds.includes(provider.id) ? `Remove ${provider.fullName} from saved providers` : `Save ${provider.fullName}`} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${savedProviderIds.includes(provider.id) ? 'bg-gradient-to-r from-indigo-600 to-pink-600/15 text-indigo-200 md:bg-emerald-50 md:text-indigo-200' : 'bg-slate-800 text-slate-200 hover:bg-slate-700 md:bg-slate-100 md:text-slate-700 md:hover:bg-slate-200'}`}>
@@ -175,6 +185,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   {savedProviderIds.includes(provider.id) ? 'Saved' : 'Save'}
                 </button>
               </div>
+              )}
             </article>
             );
           })}
