@@ -6,11 +6,20 @@ export default async function handler(req: any, res: any) {
   try {
     const user = await verifyFirebaseRequest(req);
     const { bookingId, fileId, fileName, size } = req.body ?? {};
-    if (typeof bookingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(bookingId) ||
-        typeof fileId !== 'string' || !/^file_[A-Za-z0-9_-]+$/.test(fileId) ||
-        typeof fileName !== 'string' || !fileName.trim() ||
-        typeof size !== 'number' || !Number.isFinite(size) || size <= 0 || size > 100 * 1024 * 1024) {
-      return res.status(400).json({ error: 'Invalid booking or file details. Files must be 100 MB or smaller.' });
+    if (typeof bookingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(bookingId)) {
+      return res.status(400).json({ error: 'Booking ID is missing or invalid.' });
+    }
+    if (typeof fileId !== 'string' || !/^file_[A-Za-z0-9_-]+$/.test(fileId)) {
+      return res.status(400).json({ error: 'Upload file ID is invalid. Please select the file again.' });
+    }
+    if (typeof fileName !== 'string' || !fileName.trim()) {
+      return res.status(400).json({ error: 'The selected file has no valid filename.' });
+    }
+    if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+      return res.status(400).json({ error: 'The selected file size could not be read. Please select it again.' });
+    }
+    if (size > 100 * 1024 * 1024) {
+      return res.status(400).json({ error: 'This file is larger than the 100 MB upload limit.' });
     }
     const bookingSnap = await adminDb().collection('bookings').doc(bookingId).get();
     if (!bookingSnap.exists) return res.status(404).json({ error: 'Booking not found.' });
