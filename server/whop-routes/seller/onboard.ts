@@ -2,6 +2,18 @@ import { WhopClient, WhopEnvironment } from '@whop/sdk';
 import { FirebaseRequestAuthError, verifySellerRequest } from '../../../server/firebase-admin.js';
 import { isWhopSandbox } from '../../../server/whop.js';
 
+function whopErrorMessage(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  const value = error as {
+    body?: { error?: { message?: unknown } };
+    message?: unknown;
+  };
+  const apiMessage = value.body?.error?.message;
+  if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage.trim().slice(0, 240);
+  if (typeof value.message === 'string' && value.message.trim()) return value.message.trim().slice(0, 240);
+  return null;
+}
+
 function whopClient() {
   const token = process.env.WHOP_API_KEY?.trim();
   if (!token) throw new Error('WHOP_API_KEY is not configured.');
@@ -23,8 +35,9 @@ export default async function handler(req: any, res: any) {
 
     const account = await whopClient().accounts.create({
       email: user.email,
-      title: String(providerData.fullName ?? user.name ?? 'Getrich1 seller').slice(0, 60),
-      country: country.toLowerCase() as never,
+      title: `${String(providerData.fullName ?? user.name ?? 'Oryveka seller').trim().slice(0, 48)} ${user.uid.slice(0, 6)}`.slice(0, 60),
+      // Whop expects the ISO-3166 alpha-2 country code in uppercase (e.g. KE).
+      country: country as never,
       send_customer_emails: false,
       metadata: { getrich1_user_id: user.uid },
     });
@@ -39,6 +52,6 @@ export default async function handler(req: any, res: any) {
   } catch (error) {
     console.error('Whop seller onboarding failed:', error);
     if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
-    return res.status(503).json({ error: error instanceof Error ? error.message : 'Seller onboarding failed.' });
+    return res.status(503).json({ error: whopErrorMessage(error) || 'Whop could not create the seller account. Check that the configured key is an Account API key with company:create_child permission.' });
   }
 }
