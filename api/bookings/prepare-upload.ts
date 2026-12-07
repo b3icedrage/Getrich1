@@ -18,8 +18,8 @@ export default async function handler(req: any, res: any) {
     if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
       return res.status(400).json({ error: 'The selected file size could not be read. Please select it again.' });
     }
-    if (size > 100 * 1024 * 1024) {
-      return res.status(400).json({ error: 'This file is larger than the 100 MB upload limit.' });
+    if (size > 50 * 1024 * 1024) {
+      return res.status(400).json({ error: 'This file is larger than the 50 MB upload limit.' });
     }
     const bookingSnap = await adminDb().collection('bookings').doc(bookingId).get();
     if (!bookingSnap.exists) return res.status(404).json({ error: 'Booking not found.' });
