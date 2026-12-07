@@ -205,7 +205,7 @@ service cloud.firestore {
             isOwner(userId)
             && incoming().uid == existing().uid
             && incoming().email == existing().email
-            && incoming().role == existing().role
+            && incoming().role in ['buyer', 'seller']
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'onboardingCompleted', 'role', 'updatedAt'])
