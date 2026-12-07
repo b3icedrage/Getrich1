@@ -1,4 +1,5 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
+import type { DocumentReference, DocumentSnapshot } from 'firebase-admin/firestore';
 import { verifyWhopWebhookSignature } from '../../server/whop.js';
 import { transferBookingToSeller } from '../../server/payouts.js';
 import { resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
@@ -37,14 +38,14 @@ export default async function handler(req: any, res: any) {
       const completed = settlementStatus === 'paid';
       if (settlementStatus === 'processing') return res.status(200).json({ received: true, ignored: true });
       await db.runTransaction(async (tx) => {
-        const fresh = await tx.get(bookingRef);
+        const fresh = await tx.get(resolvedBookingRef);
         if (!fresh.exists) return;
         const current = fresh.data()!;
         // Match the exact transfer created for this booking; never trust a
         // webhook's metadata alone to credit an unrelated booking.
         if (String(current.payoutTransferId ?? '') !== String(event.data!.id)) return;
         if (current.payoutStatus === 'paid' || current.payoutStatus === 'failed') return;
-        tx.update(bookingRef, {
+        tx.update(resolvedBookingRef, {
           payoutStatus: completed ? 'paid' : 'failed',
           payoutProcessingAt: null,
           ...(completed ? { status: 'completed', payoutSettledAt: new Date() } : { payoutFailedAt: new Date() }),
@@ -132,8 +133,8 @@ export default async function handler(req: any, res: any) {
 
     // Subscription checkout sessions are created server-side and bind the
     // checkout ID to one seller, plan, and exact expected amount.
-    let subscriptionCheckoutRef: any;
-    let subscriptionCheckoutSnap: any;
+    let subscriptionCheckoutRef: DocumentReference | undefined;
+    let subscriptionCheckoutSnap: DocumentSnapshot | undefined;
     if (checkoutId) {
       subscriptionCheckoutRef = db.collection('subscriptionCheckouts').doc(checkoutId);
       subscriptionCheckoutSnap = await subscriptionCheckoutRef.get();
@@ -150,11 +151,12 @@ export default async function handler(req: any, res: any) {
           Number(item.amountCents) === Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
       });
       if (exactCandidates.length === 1) {
-        subscriptionCheckoutSnap = exactCandidates[0];
-        subscriptionCheckoutRef = exactCandidates[0].ref;
+        subscriptionCheckoutSnap = exactCandidates[0] as DocumentSnapshot;
+        subscriptionCheckoutRef = exactCandidates[0].ref as DocumentReference;
       }
     }
-    if (subscriptionCheckoutSnap?.exists) {
+    if (subscriptionCheckoutSnap?.exists && subscriptionCheckoutRef) {
+      const resolvedSubscriptionCheckoutRef = subscriptionCheckoutRef;
       const pending = subscriptionCheckoutSnap.data()!;
       const resolvedCheckoutId = checkoutId || subscriptionCheckoutSnap.id;
       const userId = String(pending.userId ?? '');
@@ -176,7 +178,7 @@ export default async function handler(req: any, res: any) {
       const now = new Date();
       const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
       await db.runTransaction(async (tx) => {
-        const freshCheckout = await tx.get(subscriptionCheckoutRef);
+        const freshCheckout = await tx.get(resolvedSubscriptionCheckoutRef);
         if (!freshCheckout.exists || freshCheckout.data()?.status === 'activated') return;
         tx.set(db.collection('subscriptions').doc(userId), {
           userId,
@@ -189,7 +191,7 @@ export default async function handler(req: any, res: any) {
           createdAt: now,
           updatedAt: now,
         }, { merge: true });
-        tx.update(subscriptionCheckoutRef, {
+        tx.update(resolvedSubscriptionCheckoutRef, {
           status: 'activated',
           whopPaymentId: String(payment.id ?? event.data!.id),
           whopMembershipId: membershipId,
@@ -205,7 +207,7 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ received: true, subscriptionStatus: 'active', planId });
     }
 
-    let bookingRef: any;
+    let bookingRef: DocumentReference | undefined;
     let booking: Record<string, any> | undefined;
     if (metadataBookingId && /^bk_[A-Za-z0-9_-]+$/.test(metadataBookingId)) {
       const bookingSnap = await db.collection('bookings').doc(metadataBookingId).get();
@@ -221,6 +223,7 @@ export default async function handler(req: any, res: any) {
       }
     }
     if (!bookingRef || !booking) return res.status(200).json({ received: true, ignored: true });
+    const resolvedBookingRef = bookingRef;
     const amountCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
     const currency = String(payment.currency ?? payment.amount_charged?.currency ?? '').toLowerCase();
     if ((checkoutId && booking.whopCheckoutId !== checkoutId) ||
@@ -242,7 +245,7 @@ export default async function handler(req: any, res: any) {
         });
       }
     });
-    await adminDefaultDb().collection('storageBookings').doc(bookingRef.id).set({
+    await adminDefaultDb().collection('storageBookings').doc(resolvedBookingRef.id).set({
       clientId: String(booking.clientId),
       providerOwnerId: String(booking.providerOwnerId),
       paymentStatus: 'paid',
