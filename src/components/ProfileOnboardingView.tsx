@@ -185,14 +185,14 @@ export function ProfileOnboardingView({
             {isFirstTimePrompt
               ? 'Welcome — Complete Your Professional Profile'
               : existingProfile
-                ? 'Update Your Service Listing'
-                : 'Register Your Skills'}
+                ? 'Edit Your Service Post'
+                : 'Create Your Service Post'}
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-950 text-balance">
-            {existingProfile ? 'Edit professional profile' : 'Create your professional profile'}
+            {existingProfile ? 'Edit professional profile' : 'Create a service post'}
           </h1>
           <p className="text-sm text-zinc-600 mt-2 max-w-2xl">
-            Detail the online or physical services you offer so clients can discover, filter, and book your time through Whop checkout.
+            Post the work you offer. It will appear in the service feed so buyers can open it, book you, and leave a rating after the job is completed.
           </p>
         </div>
 
@@ -214,14 +214,14 @@ export function ProfileOnboardingView({
         >
           <div className="flex items-center gap-2.5 text-sm font-medium text-emerald-900">
             <Check className="w-4 h-4 text-emerald-700" />
-            <span>Your professional profile is live in the directory.</span>
+            <span>Your service post is live in the feed.</span>
           </div>
           <button
             type="button"
             onClick={onSkipToDirectory}
             className="text-xs font-semibold text-emerald-900 underline underline-offset-4 cursor-pointer"
           >
-            View in Directory
+            View your post
           </button>
         </div>
       )}
@@ -243,7 +243,7 @@ export function ProfileOnboardingView({
         {/* Section 1: Core Identity */}
         <div className="space-y-5">
           <h2 className="text-base font-semibold text-zinc-950 border-b border-zinc-100 pb-3">
-            01. Identity &amp; Specialty
+            01. Your Name &amp; Service
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
@@ -306,7 +306,7 @@ export function ProfileOnboardingView({
         {/* Section 2: Delivery Mode & Rates */}
         <div className="space-y-5">
           <h2 className="text-base font-semibold text-zinc-950 border-b border-zinc-100 pb-3">
-            02. Service Delivery &amp; Pricing
+            02. Booking &amp; Pricing
           </h2>
 
           <div>
@@ -418,7 +418,7 @@ export function ProfileOnboardingView({
         {/* Section 3: Skills & Overview */}
         <div className="space-y-5">
           <h2 className="text-base font-semibold text-zinc-950 border-b border-zinc-100 pb-3">
-            03. Verified Skills &amp; Service Scope
+            03. Post Description &amp; Skills
           </h2>
 
           <div>
@@ -491,7 +491,7 @@ export function ProfileOnboardingView({
 
           <div>
             <label htmlFor="profile-bio" className="block text-xs font-medium text-zinc-700 mb-1.5">
-              Experience &amp; Deliverables
+              Describe the work you offer
             </label>
             <textarea
               id="profile-bio"
@@ -513,10 +513,10 @@ export function ProfileOnboardingView({
           </p>
           <button
             type="submit"
-            disabled={saving || !locallyVerified}
+            disabled={saving}
             className="px-6 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {saving ? 'Publishing Profile...' : existingProfile ? 'Save Profile Changes' : 'Publish Professional Profile'}
+            {saving ? 'Publishing Profile...' : existingProfile ? 'Update Service Post' : 'Publish Service Post'}
           </button>
         </div>
       </form>
