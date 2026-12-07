@@ -175,7 +175,7 @@ function MarketplaceApp() {
               displayName: pendingSignupName.current || user.displayName || 'Member',
               photoURL: user.photoURL ?? '',
               onboardingCompleted: false,
-              role: 'member',
+              role: 'seller',
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -185,6 +185,14 @@ function MarketplaceApp() {
             setActiveTab('home');
           } else {
             const data = snap.data() as { onboardingCompleted?: boolean; role?: string; isAdmin?: boolean };
+            // Oryveka is an all-professional marketplace: migrate every existing
+            // account to the seller role when it next signs in. Admin status stays separate.
+            if (data.role !== 'seller') {
+              await updateDoc(userRef, {
+                role: 'seller',
+                updatedAt: serverTimestamp(),
+              });
+            }
             setUserRole('seller');
             setIsAdmin(data.isAdmin === true);
             setFirstTimeOnboarding(false);
@@ -549,9 +557,7 @@ function MarketplaceApp() {
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          // Publishing a provider profile is the explicit seller opt-in.
-          // Promote the owner's account role separately because Firestore rules
-          // intentionally allow role changes and profile metadata changes in distinct updates.
+          // All Oryveka accounts are seller-enabled; keep the role synchronized.
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             role: 'seller',
             updatedAt: serverTimestamp(),
@@ -572,9 +578,7 @@ function MarketplaceApp() {
             isActive: true,
             updatedAt: serverTimestamp(),
           });
-          // Publishing a provider profile is the explicit seller opt-in.
-          // Promote the owner's account role separately because Firestore rules
-          // intentionally allow role changes and profile metadata changes in distinct updates.
+          // All Oryveka accounts are seller-enabled; keep the role synchronized.
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             role: 'seller',
             updatedAt: serverTimestamp(),
