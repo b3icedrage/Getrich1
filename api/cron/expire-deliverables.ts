@@ -1,45 +1,32 @@
-import { adminBucket, adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
-import { Timestamp } from 'firebase-admin/firestore';
+import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
+import { DELIVERABLES_BUCKET, supabaseAdmin } from '../../server/supabase.js';
 
 export default async function handler(req: any, res: any) {
   const expected = process.env.CRON_SECRET?.trim();
   const auth = String(req.headers?.authorization ?? '');
   if (!expected || auth !== `Bearer ${expected}`) return res.status(401).json({ error: 'Unauthorized' });
-
   try {
-    const db = adminDb();
-    const expired = await db.collectionGroup('deliverables')
-      .where('expiresAt', '<=', Timestamp.now())
-      .limit(100)
-      .get();
-    const bucket = adminBucket();
+    const client = supabaseAdmin();
+    const { data: expired, error } = await client.from('oryveka_deliverables')
+      .select('booking_id,file_id,storage_path')
+      .is('first_accessed_at', null).is('deleted_at', null)
+      .lte('expires_at', new Date().toISOString()).limit(100);
+    if (error) throw error;
     let removed = 0;
-    for (const item of expired.docs) {
-      const data = item.data();
-      const path = typeof data.storagePath === 'string' ? data.storagePath : '';
-      if (path.startsWith('bookings/')) {
-        await bucket.file(path).delete({ ignoreNotFound: true }).catch((error: any) => {
-          if (error?.code !== 404) throw error;
-        });
-      }
-      const bookingRef = item.ref.parent.parent;
-      await item.ref.delete();
-      if (bookingRef) {
-        await adminDefaultDb().collection('storageBookings').doc(bookingRef.id)
-          .collection('deliverables').doc(item.id).delete().catch(() => undefined);
-        const remainingMirrorFiles = await adminDefaultDb().collection('storageBookings').doc(bookingRef.id)
-          .collection('deliverables').limit(1).get();
-        if (remainingMirrorFiles.empty) {
-          await adminDefaultDb().collection('storageBookings').doc(bookingRef.id).delete().catch(() => undefined);
-        }
-        const booking = await bookingRef.get();
-        if (booking.exists && booking.data()?.status === 'delivered' && booking.data()?.paymentStatus !== 'paid') {
-          await bookingRef.update({ status: 'confirmed', deliverablesExpireAt: null, updatedAt: Timestamp.now() });
-        }
-      }
+    for (const file of expired ?? []) {
+      const { error: storageError } = await client.storage.from(DELIVERABLES_BUCKET).remove([file.storage_path]);
+      if (storageError) throw storageError;
+      const { error: markError } = await client.from('oryveka_deliverables')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('booking_id', file.booking_id).eq('file_id', file.file_id);
+      if (markError) throw markError;
+      const bookingRef = adminDb().collection('bookings').doc(file.booking_id);
+      await bookingRef.collection('deliverables').doc(file.file_id).delete().catch(() => undefined);
+      await adminDefaultDb().collection('storageBookings').doc(file.booking_id)
+        .collection('deliverables').doc(file.file_id).delete().catch(() => undefined);
       removed += 1;
     }
-    return res.status(200).json({ removed });
+    return res.status(200).json({ removed, rule: 'Delete only files never successfully accessed within 20 days.' });
   } catch (error) {
     console.error('Deliverable expiry cleanup failed:', error);
     return res.status(500).json({ error: 'Cleanup failed.' });
