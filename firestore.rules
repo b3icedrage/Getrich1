@@ -306,7 +306,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliverablesExpireAt', 'updatedAt'])
             && incoming().deliverablesExpireAt is timestamp
             && incoming().deliverablesExpireAt > request.time
-            && incoming().deliverablesExpireAt <= request.time + duration.value(72, 'h')
+            && incoming().deliverablesExpireAt <= request.time + duration.value(21, 'd')
             && incoming().updatedAt == request.time
           )
         );
@@ -393,7 +393,7 @@ service cloud.firestore {
         && incoming().uploadedAt == request.time
         && incoming().expiresAt is timestamp
         && incoming().expiresAt > request.time
-        && incoming().expiresAt <= request.time + duration.value(72, 'h');
+        && incoming().expiresAt <= request.time + duration.value(21, 'd');
       allow update, delete: if false;
     }
 
