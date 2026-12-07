@@ -549,6 +549,13 @@ function MarketplaceApp() {
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          // Publishing a provider profile is the explicit seller opt-in.
+          // Promote the owner's account role separately because Firestore rules
+          // intentionally allow role changes and profile metadata changes in distinct updates.
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            role: 'seller',
+            updatedAt: serverTimestamp(),
+          });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             displayName: profileData.fullName,
             onboardingCompleted: true,
@@ -563,6 +570,13 @@ function MarketplaceApp() {
             ...profileFields,
             ...locationFields,
             isActive: true,
+            updatedAt: serverTimestamp(),
+          });
+          // Publishing a provider profile is the explicit seller opt-in.
+          // Promote the owner's account role separately because Firestore rules
+          // intentionally allow role changes and profile metadata changes in distinct updates.
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            role: 'seller',
             updatedAt: serverTimestamp(),
           });
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
