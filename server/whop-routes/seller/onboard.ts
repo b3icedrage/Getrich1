@@ -5,23 +5,28 @@ import { isWhopSandbox } from '../../../server/whop.js';
 function whopErrorMessage(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   const value = error as {
-    body?: { error?: { message?: unknown } | string; message?: unknown };
-    error?: { message?: unknown } | string;
+    body?: { error?: { message?: unknown; code?: unknown } | string; message?: unknown };
+    response?: { status?: number; data?: { error?: { message?: unknown; code?: unknown } | string } };
+    error?: { message?: unknown; code?: unknown } | string;
     message?: unknown;
     status?: number;
     statusCode?: number;
+    code?: unknown;
   };
-  const candidates = [
-    typeof value.body?.error === 'string' ? value.body.error : value.body?.error?.message,
-    typeof value.error === 'string' ? value.error : value.error?.message,
-    value.body?.message,
-    value.message,
-  ];
+  const nested = value.body?.error ?? value.response?.data?.error;
+  const nestedMessage = typeof nested === 'string' ? nested : nested?.message;
+  const candidates = [nestedMessage, value.error && typeof value.error === 'object' ? value.error.message : value.error, value.body?.message, value.message];
+  const status = value.status ?? value.statusCode ?? value.response?.status;
+  const code = typeof nested === 'object' && nested ? nested.code : value.code;
+  if (status === 403) return 'Whop denied account creation (403). WHOP_API_KEY must be an Account API key with the company:create_child permission enabled.';
+  if (status === 401) return 'Whop rejected WHOP_API_KEY (401). Check that the production key matches the configured Whop environment.';
+  if (status === 409) return 'Whop reports that this seller external ID is already assigned. Retry once; the same seller account should be reused.';
   for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim().slice(0, 240);
+    if (typeof candidate === 'string' && candidate.trim() && !/request failed/i.test(candidate)) {
+      return `Whop: ${candidate.trim().slice(0, 200)}${status ? ` (HTTP ${status})` : ''}`;
+    }
   }
-  const status = value.status ?? value.statusCode;
-  if (typeof status === 'number') return `Whop rejected the seller account request (HTTP ${status}). Check the Account API key and its permissions.`;
+  if (typeof status === 'number') return `Whop rejected the seller account request (HTTP ${status})${code ? ` · ${String(code).slice(0, 60)}` : ''}.`;
   return null;
 }
 
@@ -50,6 +55,9 @@ export default async function handler(req: any, res: any) {
       // Whop expects the ISO-3166 alpha-2 country code in uppercase (e.g. KE).
       country: country as never,
       send_customer_emails: false,
+      // Stable external_id makes retries reuse this seller subaccount instead of
+      // creating duplicates if Whop succeeds but our Firestore write is interrupted.
+      external_id: user.uid,
       metadata: { getrich1_user_id: user.uid },
     });
     if (!account.id) throw new Error('Whop did not return a connected seller account ID.');
@@ -63,6 +71,6 @@ export default async function handler(req: any, res: any) {
   } catch (error) {
     console.error('Whop seller onboarding failed:', error);
     if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
-    return res.status(503).json({ error: whopErrorMessage(error) || 'Whop could not create the seller account. Check that the configured key is an Account API key with company:create permission.' });
+    return res.status(503).json({ error: whopErrorMessage(error) || 'Whop could not create the seller account. Check that WHOP_API_KEY is an Account API key with company:create_child permission.' });
   }
 }
