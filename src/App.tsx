@@ -716,16 +716,22 @@ function MarketplaceApp() {
       updatedAt: serverTimestamp(),
     });
     const notificationId = `${bookingId}_delivered_${Date.now()}`;
-    await setDoc(doc(db, 'notifications', notificationId), {
-      id: notificationId,
-      recipientId: target.clientId,
-      bookingId,
-      type: 'work_delivered',
-      title: 'Your work is ready',
-      message: `${target.providerName} submitted the work. Review it and approve payment to unlock your files.`,
-      read: false,
-      createdAt: serverTimestamp(),
-    });
+    try {
+      await setDoc(doc(db, 'notifications', notificationId), {
+        id: notificationId,
+        recipientId: target.clientId,
+        bookingId,
+        type: 'work_delivered',
+        title: 'Your work is ready',
+        message: `${target.providerName} submitted the work. Review it and approve payment to unlock your files.`,
+        read: false,
+        createdAt: serverTimestamp(),
+      });
+    } catch (notificationError) {
+      // Delivery is already recorded; a notification failure must not report
+      // the completed upload as failed or encourage a duplicate upload.
+      console.warn('Work was delivered, but the buyer notification could not be saved.', notificationError);
+    }
   };
 
   const handleRetryPayout = async (bookingId: string) => {
