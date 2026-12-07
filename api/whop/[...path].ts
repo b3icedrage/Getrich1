@@ -31,9 +31,17 @@ async function parseJsonBody(req: IncomingMessage & { body?: unknown }): Promise
 export const config = { api: { bodyParser: false } };
 
 export default async function handler(req: any, res: any) {
-  const parts = Array.isArray(req.query?.path)
+  // Vercel normally supplies catch-all segments in req.query.path.
+  // Some runtime/proxy combinations leave that parameter empty, so fall back
+  // to the actual URL path to avoid returning a false "API route not found".
+  const queryParts = Array.isArray(req.query?.path)
     ? req.query.path.map(String)
     : typeof req.query?.path === 'string' ? req.query.path.split('/').filter(Boolean) : [];
+  const pathname = typeof req.url === 'string' ? req.url.split('?')[0] : '';
+  const urlParts = pathname.startsWith('/api/whop/')
+    ? pathname.slice('/api/whop/'.length).split('/').filter(Boolean).map((part: string) => decodeURIComponent(part))
+    : [];
+  const parts = queryParts.length ? queryParts : urlParts;
   let key = parts.join('/');
   if (parts.length === 3 && parts[0] === 'subscriptions' && parts[2] === 'action') {
     req.query = { ...req.query, membershipId: parts[1] };
