@@ -875,7 +875,7 @@ function MarketplaceApp() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-guild-950 text-guild-100">
+    <div className="min-h-[100dvh] w-full min-w-0 flex flex-col overflow-x-clip bg-guild-950 text-guild-100">
       <Header
         activeTab={activeTab}
         onNavigate={handleNavigate}
@@ -891,7 +891,7 @@ function MarketplaceApp() {
         onOpenAccount={() => setAccountDrawerOpen(true)}
       />
 
-      <main className="flex-1 pb-16 md:pb-0">
+      <main className="w-full min-w-0 flex-1 pb-16 md:pb-0">
         {(activeTab === 'home' || activeTab === 'directory' || activeTab === 'onlineServices' || activeTab === 'localServices') && (
           <DiscoveryFeed
             providers={allProviders}
@@ -978,7 +978,7 @@ function MarketplaceApp() {
         )}
       </main>
 
-      <footer className="border-t border-guild-800 bg-guild-950">
+      <footer className="w-full min-w-0 border-t border-guild-800 bg-guild-950">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-6 py-6 text-xs text-guild-500 sm:flex-row">
           <span>Oryveka · Online &amp; Physical Service Marketplace</span>
           <div className="flex items-center gap-6">
