@@ -170,7 +170,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-100 md:text-[#F8FAFC]">{provider.headline}</p>
                   <p className="mt-1 text-xs text-slate-400 md:text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
                 </div>
-                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-indigo-300" />View service & book</span></div>
+                {!isOwnService && <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-indigo-300" />View service & book</span></div>}
               </button>
               {isOwnService ? (
                 <div className="grid grid-cols-2 gap-2 border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
@@ -178,13 +178,13 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   <button type="button" onClick={() => void onDeleteOwnService(provider.id).catch((error) => window.alert(error instanceof Error ? error.message : 'Could not delete service.'))} className="min-h-10 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20">Delete Service</button>
                 </div>
               ) : (
-              <div className="flex items-center justify-between border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
+              {!isOwnService && <div className="flex items-center justify-between border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
                 <span className="text-[11px] text-slate-400 md:text-slate-500">Keep this professional on your shortlist</span>
                 <button type="button" onClick={() => toggleSavedProvider(provider.id)} aria-pressed={savedProviderIds.includes(provider.id)} aria-label={savedProviderIds.includes(provider.id) ? `Remove ${provider.fullName} from saved providers` : `Save ${provider.fullName}`} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${savedProviderIds.includes(provider.id) ? 'bg-gradient-to-r from-indigo-600 to-pink-600/15 text-indigo-200 md:bg-emerald-50 md:text-indigo-200' : 'bg-slate-800 text-slate-200 hover:bg-slate-700 md:bg-slate-100 md:text-slate-700 md:hover:bg-slate-200'}`}>
                   {savedProviderIds.includes(provider.id) ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
                   {savedProviderIds.includes(provider.id) ? 'Saved' : 'Save'}
                 </button>
-              </div>
+              </div>}
               )}
             </article>
             );
