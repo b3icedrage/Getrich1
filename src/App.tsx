@@ -1040,6 +1040,8 @@ function MarketplaceApp() {
         clientEmail={firebaseUser?.email ?? ''}
         onClose={() => setSelectedProvider(null)}
         onConfirmBooking={handleConfirmBooking}
+        onEditOwnService={() => { setSelectedProvider(null); handleNavigate('profile'); }}
+        onDeleteOwnService={handleDeleteOwnService}
       />
 
       <FixedBottomNav
