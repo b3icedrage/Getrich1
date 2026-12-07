@@ -110,9 +110,9 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
       <main className="mx-auto max-w-[1440px] px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-8">
         <div className="mb-6 hidden flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:flex">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Reviews-first discovery</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Find work worth trusting.</h2>
-            <p className="mt-1 text-sm text-slate-500">Explore providers, backed by real customer feedback.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Service feed</p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Find a service. Book with confidence.</h2>
+            <p className="mt-1 text-sm text-slate-500">Browse service posts from professionals and see customer ratings.</p>
           </div>
         </div>
 
@@ -133,7 +133,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
 
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-white md:text-[#F8FAFC]">Discover professionals</h2>
+            <h2 className="text-sm font-bold text-white md:text-[#F8FAFC]">Service feed</h2>
             <p className="mt-0.5 text-xs text-slate-400 md:text-slate-500">{visibleProviders.length} matching · {savedProviderIds.length} saved</p>
           </div>
           <button type="button" onClick={() => setShowSavedOnly((current) => !current)} aria-pressed={showSavedOnly} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition ${showSavedOnly ? 'border-indigo-400 bg-gradient-to-r from-indigo-600 to-pink-600 text-slate-950' : 'border-slate-700 bg-[#151C2C] text-slate-200 hover:border-emerald-500/60 md:border-slate-300 md:bg-white md:text-slate-700'}`}>
@@ -166,7 +166,7 @@ export function DiscoveryFeed({ providers, filteredProviders, reviews, filters, 
                   <p className="mt-2 line-clamp-2 text-sm font-semibold text-slate-100 md:text-[#F8FAFC]">{provider.headline}</p>
                   <p className="mt-1 text-xs text-slate-400 md:text-slate-500">{provider.location || (provider.serviceMode === 'online' ? 'Remote' : 'Location not listed')}</p>
                 </div>
-                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-indigo-300" />Whop Checkout Available</span></div>
+                <div className="px-4 pb-4 pt-2"><span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 md:bg-slate-100 md:text-slate-700"><ShieldCheck className="h-4 w-4 text-indigo-300" />View service & book</span></div>
               </button>
               <div className="flex items-center justify-between border-t border-slate-800/80 px-4 py-3 md:border-slate-100">
                 <span className="text-[11px] text-slate-400 md:text-slate-500">Keep this professional on your shortlist</span>
