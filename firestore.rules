@@ -222,7 +222,13 @@ service cloud.firestore {
     }
 
     match /providers/{providerId} {
-      allow get: if isValidId(providerId) && (existing().isActive == true || (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin());
+      // Owners must be able to read their own provider path even before the document exists.
+      // This allows the app's getDoc() existence check to succeed before first publication.
+      allow get: if isValidId(providerId) && (
+        isOwner(providerId) ||
+        (exists(/databases/$(database)/documents/providers/$(providerId)) && (existing().isActive == true || existing().ownerId == request.auth.uid)) ||
+        isAdmin()
+      );
       allow list: if isAdmin() || resource.data.isActive == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(providerId)
         && isSeller()
