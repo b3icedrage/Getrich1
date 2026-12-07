@@ -81,7 +81,7 @@ function MarketplaceApp() {
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [userRole, setUserRole] = useState<'buyer' | 'seller'>('buyer');
+  const [userRole, setUserRole] = useState<'buyer' | 'seller'>('seller');
 
   const [firestoreProviders, setFirestoreProviders] = useState<ProviderProfile[]>([]);
   const [previewProviders, setPreviewProviders] = useState<ProviderProfile[]>([]);
@@ -156,7 +156,7 @@ function MarketplaceApp() {
       setAuthReady(true);
       if (!user) {
         setIsAdmin(false);
-        setUserRole('buyer');
+        setUserRole('seller');
         setFirstTimeOnboarding(false);
         if (activeTab === 'profile' || activeTab === 'payouts') setActiveTab('home');
       }
@@ -174,27 +174,19 @@ function MarketplaceApp() {
               displayName: pendingSignupName.current || user.displayName || 'Member',
               photoURL: user.photoURL ?? '',
               onboardingCompleted: false,
-              role: pendingSignupRole.current,
+              role: 'member',
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
             setIsAdmin(false);
-            const newRole = pendingSignupRole.current === 'seller' ? 'seller' : 'buyer';
-            setUserRole(newRole);
-            if (newRole === 'seller') { setFirstTimeOnboarding(true); setActiveTab('profile'); }
-            else { setFirstTimeOnboarding(false); setActiveTab('home'); }
+            setUserRole('seller');
+            setFirstTimeOnboarding(false);
+            setActiveTab('home');
           } else {
             const data = snap.data() as { onboardingCompleted?: boolean; role?: string; isAdmin?: boolean };
-            const accountRole = data.role === 'seller' ? 'seller' : 'buyer';
-            setUserRole(accountRole);
+            setUserRole('seller');
             setIsAdmin(data.isAdmin === true);
-            if (accountRole === 'seller' && !data.onboardingCompleted) {
-              setFirstTimeOnboarding(true);
-              setActiveTab('profile');
-            } else {
-              setFirstTimeOnboarding(false);
-              if (accountRole !== 'seller' && (activeTab === 'profile' || activeTab === 'payouts')) setActiveTab('home');
-            }
+            setFirstTimeOnboarding(false);
           }
         } catch (err) {
           handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
@@ -450,9 +442,9 @@ function MarketplaceApp() {
     const credential = await createUserWithEmailAndPassword(auth, details.email, details.password);
     await updateProfile(credential.user, { displayName: details.fullName });
     await sendEmailVerification(credential.user);
-    window.alert('We sent a verification link to your email. Verify it, then sign out and sign back in before publishing a seller profile or booking services.');
-    setFirstTimeOnboarding(details.role === 'seller');
-    setActiveTab(details.role === 'seller' ? 'profile' : 'home');
+    window.alert('We sent a verification link to your email. Verify it, then sign back in to publish service posts and book services.');
+    setFirstTimeOnboarding(false);
+    setActiveTab('home');
   };
 
   const handleDemoSignIn = (fullName: string, role: 'buyer' | 'seller') => {
@@ -464,8 +456,8 @@ function MarketplaceApp() {
       isPreview: true,
     });
     setSubscription((prev) => ({ ...prev, userId: uid }));
-    setFirstTimeOnboarding(role === 'seller');
-    setActiveTab(role === 'seller' ? 'profile' : 'directory');
+    setFirstTimeOnboarding(false);
+    setActiveTab('directory');
   };
 
   const handleSignOut = async () => {
@@ -485,10 +477,7 @@ function MarketplaceApp() {
       setSignInModalOpen(true);
       return;
     }
-    if (tab === 'payouts' && userRole !== 'seller') {
-      setActiveTab('home');
-      return;
-    }
+    
     const route = tab === 'onlineServices' ? '/online-services' : tab === 'localServices' ? '/local-services' : tab === 'directory' ? '/explore' : tab === 'legal' ? '/terms' : tab === 'admin' ? '/admin' : '/';
     if (window.location.pathname !== route) window.history.pushState({}, '', route);
     setActiveTab(tab);
@@ -516,33 +505,6 @@ function MarketplaceApp() {
     }
   };
 
-  const handleSwitchRole = async (nextRole: 'buyer' | 'seller') => {
-    if (!firebaseUser) throw new Error('Sign in to change your account type.');
-    if (nextRole === userRole) return;
-
-    const userRef = doc(db, 'users', firebaseUser.uid);
-    const providerRef = doc(db, 'providers', firebaseUser.uid);
-
-    // Deactivate an existing public service post before removing seller privileges.
-    if (nextRole === 'buyer') {
-      const providerSnap = await getDoc(providerRef);
-      if (providerSnap.exists() && providerSnap.data().isActive === true) {
-        await updateDoc(providerRef, { isActive: false, updatedAt: serverTimestamp() });
-      }
-    }
-
-    await updateDoc(userRef, {
-      role: nextRole,
-      onboardingCompleted: nextRole === 'buyer' ? true : Boolean(currentUserProfile),
-      updatedAt: serverTimestamp(),
-    });
-
-    setUserRole(nextRole);
-    setFirstTimeOnboarding(nextRole === 'seller' && !currentUserProfile);
-    setActiveTab('profile');
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  };
-
   const handleSaveProfile = async (profileData: {
     fullName: string;
     headline: string;
@@ -556,8 +518,8 @@ function MarketplaceApp() {
     skills: string[];
     availability: string;
   }) => {
-    if (!firebaseUser || userRole !== 'seller') {
-      throw new Error('Only signed-in seller accounts can create or edit professional profiles.');
+    if (!firebaseUser) {
+      throw new Error('Sign in to publish or edit a service post.');
     }
     // Optional geolocation values are undefined until the user grants location access.
     // Firestore rejects undefined fields, so persist coordinates only when they are finite numbers.
@@ -908,8 +870,8 @@ function MarketplaceApp() {
         activeTab={activeTab}
         onNavigate={handleNavigate}
         isSignedIn={isSignedIn}
-        hasProfile={userRole === 'seller' && Boolean(currentUserProfile)}
-        isSeller={userRole === 'seller'}
+        hasProfile={Boolean(currentUserProfile)}
+        isSeller={true}
         isAdmin={isAdmin}
         unreadNotifications={notifications.filter((item) => !item.read).length}
         userName={isSignedIn ? activeUserName : null}
@@ -931,11 +893,9 @@ function MarketplaceApp() {
           />
         )}
 
-        {activeTab === 'profile' && userRole === 'seller' && (
+        {activeTab === 'profile' && (
           <ProfileOnboardingView
             existingProfile={currentUserProfile}
-            userRole={userRole}
-            onSwitchRole={handleSwitchRole}
             defaultFullName={activeUserName === 'Preview Member' ? '' : activeUserName}
             activePlanId={subscription.planId}
             isFirstTimePrompt={firstTimeOnboarding && !currentUserProfile}
@@ -969,7 +929,7 @@ function MarketplaceApp() {
 
         {activeTab === 'legal' && <LegalPolicyView policy={window.location.pathname === '/refund-policy' ? 'refund' : 'terms'} onBack={() => handleNavigate('home')} />}
 
-        {activeTab === 'payouts' && userRole === 'seller' && (
+        {activeTab === 'payouts' && (
           <ProviderDashboard
             user={firebaseUser}
             bookings={bookings}
@@ -1016,7 +976,7 @@ function MarketplaceApp() {
             >
               Directory
             </button>
-            {userRole === 'seller' && <button
+            {isSignedIn && <button
               type="button"
               onClick={() => handleNavigate('profile')}
               className="cursor-pointer transition-colors hover:text-emerald-300"
@@ -1040,7 +1000,7 @@ function MarketplaceApp() {
         displayName={activeUserName}
         planId={subscription.planId}
         isAdmin={isAdmin}
-        isSeller={userRole === 'seller'}
+        isSeller={true}
         onClose={() => setAccountDrawerOpen(false)}
         onNavigate={(route) => {
           if (route === 'legal') { handleNavigate('legal'); return; }
