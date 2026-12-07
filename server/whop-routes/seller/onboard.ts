@@ -5,12 +5,23 @@ import { isWhopSandbox } from '../../../server/whop.js';
 function whopErrorMessage(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   const value = error as {
-    body?: { error?: { message?: unknown } };
+    body?: { error?: { message?: unknown } | string; message?: unknown };
+    error?: { message?: unknown } | string;
     message?: unknown;
+    status?: number;
+    statusCode?: number;
   };
-  const apiMessage = value.body?.error?.message;
-  if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage.trim().slice(0, 240);
-  if (typeof value.message === 'string' && value.message.trim()) return value.message.trim().slice(0, 240);
+  const candidates = [
+    typeof value.body?.error === 'string' ? value.body.error : value.body?.error?.message,
+    typeof value.error === 'string' ? value.error : value.error?.message,
+    value.body?.message,
+    value.message,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim().slice(0, 240);
+  }
+  const status = value.status ?? value.statusCode;
+  if (typeof status === 'number') return `Whop rejected the seller account request (HTTP ${status}). Check the Account API key and its permissions.`;
   return null;
 }
 
@@ -52,6 +63,6 @@ export default async function handler(req: any, res: any) {
   } catch (error) {
     console.error('Whop seller onboarding failed:', error);
     if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
-    return res.status(503).json({ error: whopErrorMessage(error) || 'Whop could not create the seller account. Check that the configured key is an Account API key with company:create_child permission.' });
+    return res.status(503).json({ error: whopErrorMessage(error) || 'Whop could not create the seller account. Check that the configured key is an Account API key with company:create permission.' });
   }
 }
