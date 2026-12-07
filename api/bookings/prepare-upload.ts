@@ -6,7 +6,7 @@ export default async function handler(req: any, res: any) {
   try {
     const user = await verifyFirebaseRequest(req);
     const { bookingId, fileId, fileName, size } = req.body ?? {};
-    if (typeof bookingId !== 'string' || !/^bk_[A-Za-z0-9_-]+$/.test(bookingId) ||
+    if (typeof bookingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(bookingId) ||
         typeof fileId !== 'string' || !/^file_[A-Za-z0-9_-]+$/.test(fileId) ||
         typeof fileName !== 'string' || !fileName.trim() ||
         typeof size !== 'number' || !Number.isFinite(size) || size <= 0 || size > 100 * 1024 * 1024) {
