@@ -17,6 +17,8 @@ interface ProviderDetailModalProps {
   clientEmail?: string;
   onClose: () => void;
   onConfirmBooking: (booking: ServiceBooking) => Promise<void>;
+  onEditOwnService: () => void;
+  onDeleteOwnService: (providerId: string) => Promise<void>;
 }
 
 const TIME_SLOTS = [
@@ -46,6 +48,8 @@ export function ProviderDetailModal({
   clientEmail,
   onClose,
   onConfirmBooking,
+  onEditOwnService,
+  onDeleteOwnService,
 }: ProviderDetailModalProps) {
   const defaultDelivery: BookingDeliveryMode =
     provider?.serviceMode === 'physical' ? 'physical' : 'online';
@@ -62,6 +66,8 @@ export function ProviderDetailModal({
   const [imgError, setImgError] = useState(false);
 
   if (!provider) return null;
+
+  const isOwnService = Boolean(clientId) && provider.ownerId === clientId;
 
   const activeDeliveryMode: BookingDeliveryMode =
     provider.serviceMode === 'both'
@@ -239,8 +245,19 @@ export function ProviderDetailModal({
             </div>
           </div>
 
-          {/* Right: Contiguous Booking & Payment after approval Module */}
+          {/* Owners manage their listing instead of booking their own service. */}
           <div className="lg:col-span-5 p-6 sm:p-8 bg-[#0B0F19]">
+            {isOwnService ? (
+              <div className="flex h-full flex-col justify-center gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">Your service</p>
+                  <h3 className="mt-2 text-xl font-bold text-[#F8FAFC]">Manage your listing</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-400">You own this service. Edit its details or remove it from the marketplace.</p>
+                </div>
+                <button type="button" onClick={onEditOwnService} className="w-full rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500">Edit Service</button>
+                <button type="button" onClick={() => void onDeleteOwnService(provider.id).catch((error) => window.alert(error instanceof Error ? error.message : 'Could not delete service.'))} className="w-full rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-200 hover:bg-rose-500/20">Delete Service</button>
+              </div>
+            ) : (
             <div className="flex items-baseline justify-between mb-6 pb-4 border-b border-white/10">
               <div>
                 <span className="text-xs text-slate-400 block">Standard Rate</span>
@@ -495,6 +512,7 @@ export function ProviderDetailModal({
                   <span>No payment is taken until the work is approved</span>
                 </p>
               </form>
+            )}
             )}
           </div>
         </div>
