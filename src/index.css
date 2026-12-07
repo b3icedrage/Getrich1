@@ -84,3 +84,69 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+
+/* Responsive viewport and overflow safeguards for every route */
+@layer base {
+  html, body, #root {
+    width: 100%;
+    min-height: 100%;
+  }
+  html {
+    min-width: 320px;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-width: 320px;
+    max-width: 100%;
+    overflow-x: clip;
+    overflow-wrap: anywhere;
+  }
+  #root {
+    min-width: 0;
+    overflow-x: clip;
+  }
+  img, video, canvas, svg {
+    max-width: 100%;
+  }
+  input, select, textarea, button {
+    max-width: 100%;
+  }
+  pre, code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  table {
+    max-width: 100%;
+  }
+}
+
+/* Small-screen layout: keep content inside the viewport without shrinking text. */
+@media (max-width: 640px) {
+  body {
+    font-size: 15px;
+  }
+  #root main {
+    min-width: 0;
+    width: 100%;
+  }
+  #root main > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #root footer {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  input, select, textarea {
+    min-width: 0;
+  }
+}
+
+/* Respect notches and home indicators on modern phones. */
+@supports (padding: max(0px)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
