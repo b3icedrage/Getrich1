@@ -10,6 +10,8 @@ import {
 } from '../utils/marketplace';
 
 interface ProfileOnboardingViewProps {
+  userRole: 'buyer' | 'seller';
+  onSwitchRole: (role: 'buyer' | 'seller') => Promise<void>;
   existingProfile: ProviderProfile | null;
   defaultFullName: string;
   activePlanId: WhopPlanId;
@@ -43,6 +45,8 @@ const SUGGESTED_SKILLS: Record<ServiceCategory, string[]> = {
 };
 
 export function ProfileOnboardingView({
+  userRole,
+  onSwitchRole,
   existingProfile,
   defaultFullName,
   activePlanId,
@@ -83,6 +87,8 @@ export function ProfileOnboardingView({
   const [verificationChecking, setVerificationChecking] = useState(false);
   const [verificationMessage, setVerificationMessage] = useState('');
   const [locallyVerified, setLocallyVerified] = useState(emailVerified);
+  const [roleSwitching, setRoleSwitching] = useState(false);
+  const [roleSwitchError, setRoleSwitchError] = useState('');
 
   React.useEffect(() => {
     setLocallyVerified(emailVerified);
@@ -177,8 +183,46 @@ export function ProfileOnboardingView({
     }
   };
 
+  const switchRole = async (nextRole: 'buyer' | 'seller') => {
+    setRoleSwitching(true);
+    setRoleSwitchError('');
+    try {
+      await onSwitchRole(nextRole);
+    } catch (error) {
+      setRoleSwitchError(error instanceof Error ? error.message : 'Could not change account type. Please try again.');
+    } finally {
+      setRoleSwitching(false);
+    }
+  };
+
+  if (userRole === 'buyer') {
+    return (
+      <section className="mx-auto max-w-[900px] px-6 py-10">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-950 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Your Oryveka profile</p>
+          <h1 className="mt-2 text-3xl font-bold">Buyer account</h1>
+          <p className="mt-3 max-w-2xl text-sm text-zinc-600">You can explore professionals and book services. If you also offer services, switch to Seller to publish a service post. You can switch back at any time.</p>
+          <div className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+            <p className="text-sm font-semibold text-indigo-950">Account type</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-zinc-500">Buyer</span>
+              <button type="button" disabled={roleSwitching} onClick={() => void switchRole('seller')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60">{roleSwitching ? 'Switching…' : 'Switch to Seller'}</button>
+            </div>
+          </div>
+          {roleSwitchError && <p role="alert" className="mt-4 text-sm text-red-700">{roleSwitchError}</p>}
+          <button type="button" onClick={onSkipToDirectory} className="mt-6 text-sm font-semibold text-indigo-700 underline underline-offset-4">Explore services</button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="max-w-[900px] mx-auto px-6 py-10">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-zinc-950">
+        <div><p className="text-sm font-semibold">Account type: Seller</p><p className="mt-1 text-xs text-zinc-600">Your service post can be published and shown to buyers.</p></div>
+        <button type="button" disabled={roleSwitching} onClick={() => void switchRole('buyer')} className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-60">{roleSwitching ? 'Switching…' : 'Switch to Buyer'}</button>
+      </div>
+      {roleSwitchError && <p role="alert" className="mb-4 text-sm text-red-700">{roleSwitchError}</p>}
       <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 pb-6">
         <div>
           <p className="text-xs font-medium text-blue-700 mb-1.5">
