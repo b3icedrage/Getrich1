@@ -440,7 +440,7 @@ export async function createWhopDeliveryCheckout(params: {
   }
   return {
     checkoutId: data.id,
-    mode: 'live',
+    mode: isWhopLiveConfigured() ? 'live' : 'sandbox',
     kind: 'booking',
     checkoutUrl: data.purchase_url,
     verificationToken: createCheckoutVerificationToken(data.id, params.totalCents),
@@ -534,7 +534,7 @@ export async function createWhopSubscriptionCheckout(params: {
 
     return {
       checkoutId: data.id,
-      mode: 'live',
+      mode: isWhopLiveConfigured() ? 'live' : 'sandbox',
       kind: 'subscription',
       checkoutUrl: data.purchase_url,
       status: 'requires_confirmation',
