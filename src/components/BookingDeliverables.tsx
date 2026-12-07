@@ -51,8 +51,8 @@ export function BookingDeliverables({
   const upload = async (selectedFiles?: FileList | null) => {
     const filesToUpload = selectedFiles ? Array.from(selectedFiles) : [];
     if (!filesToUpload.length) return;
-    if (filesToUpload.some((file) => file.size > 100 * 1024 * 1024)) {
-      setError('Each file must be 100 MB or smaller.');
+    if (filesToUpload.some((file) => file.size > 50 * 1024 * 1024)) {
+      setError('Each file must be 50 MB or smaller.');
       return;
     }
     setUploading(true);
