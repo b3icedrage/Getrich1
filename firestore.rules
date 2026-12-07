@@ -44,9 +44,7 @@ service cloud.firestore {
     }
 
     function isSeller() {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'seller';
+      return isVerifiedUser();
     }
 
     function isAdmin() {
