@@ -434,19 +434,19 @@ function MarketplaceApp() {
   );
 
   const handleGoogleSignIn = async (role: 'buyer' | 'seller') => {
-    pendingSignupRole.current = role;
+    pendingSignupRole.current = 'seller';
     pendingSignupName.current = '';
     await signInWithPopup(auth, googleProvider);
   };
 
   const handleEmailSignIn = async (details: { email: string; password: string }) => {
-    pendingSignupRole.current = 'buyer';
+    pendingSignupRole.current = 'seller';
     pendingSignupName.current = '';
     await signInWithEmailAndPassword(auth, details.email, details.password);
   };
 
   const handleEmailSignUp = async (details: { fullName: string; email: string; password: string; role: 'buyer' | 'seller' }) => {
-    pendingSignupRole.current = details.role;
+    pendingSignupRole.current = 'seller';
     pendingSignupName.current = details.fullName;
     const credential = await createUserWithEmailAndPassword(auth, details.email, details.password);
     await updateProfile(credential.user, { displayName: details.fullName });
