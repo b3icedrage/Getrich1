@@ -3,6 +3,7 @@ import {
   auth,
   collection,
   db,
+  deleteDoc,
   doc,
   getDoc,
   googleProvider,
@@ -833,6 +834,15 @@ function MarketplaceApp() {
     });
   };
 
+  const handleDeleteOwnService = async (providerId: string) => {
+    if (!firebaseUser || providerId !== firebaseUser.uid) throw new Error('You can only delete your own service.');
+    const confirmed = window.confirm('Delete your service listing? This cannot be undone.');
+    if (!confirmed) return;
+    await deleteDoc(doc(db, 'providers', providerId));
+    setSelectedProvider((current) => current?.id === providerId ? null : current);
+    setActiveTab('directory');
+  };
+
   const handleSetProviderActive = async (providerId: string, active: boolean) => {
     if (!firebaseUser || !isAdmin) throw new Error('Administrator access is required.');
     await updateDoc(doc(db, 'providers', providerId), { isActive: active, updatedAt: serverTimestamp() });
@@ -886,6 +896,9 @@ function MarketplaceApp() {
           <DiscoveryFeed
             providers={allProviders}
             filteredProviders={filteredProviders}
+            currentUserId={activeUserId}
+            onEditOwnService={() => handleNavigate('profile')}
+            onDeleteOwnService={handleDeleteOwnService}
             reviews={reviews}
             filters={filters}
             onFiltersChange={setFilters}
