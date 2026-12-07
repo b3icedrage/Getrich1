@@ -282,7 +282,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/providers/$(incoming().providerId)).data.ownerId == incoming().providerOwnerId;
       allow update: if isValidId(bookingId)
         && isVerifiedUser()
-        && isValidBooking(incoming())
         && (
           isAdmin() ||
           (
