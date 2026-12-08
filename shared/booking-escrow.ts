@@ -48,7 +48,7 @@ export function transitionEscrow(record: EscrowRecord, action: EscrowAction): Es
       if (record.state !== 'awaiting_payment') throw new Error('Payment can only fund an unpaid booking.');
       return { ...record, state: 'funded', paymentReference: required(action.paymentReference, 'Payment reference') };
     case 'seller_started':
-      if (action.actor !== 'seller' || action.actor !== 'seller' || record.state !== 'funded') {
+      if (action.actor !== 'seller' || record.state !== 'funded') {
         throw new Error('Only the assigned seller can start funded work.');
       }
       return { ...record, state: 'in_progress' };
