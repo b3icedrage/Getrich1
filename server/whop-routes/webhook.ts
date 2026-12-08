@@ -38,14 +38,14 @@ export default async function handler(req: any, res: any) {
       const completed = settlementStatus === 'paid';
       if (settlementStatus === 'processing') return res.status(200).json({ received: true, ignored: true });
       await db.runTransaction(async (tx) => {
-        const fresh = await tx.get(resolvedBookingRef);
+        const fresh = await tx.get(bookingRef);
         if (!fresh.exists) return;
         const current = fresh.data()!;
         // Match the exact transfer created for this booking; never trust a
         // webhook's metadata alone to credit an unrelated booking.
         if (String(current.payoutTransferId ?? '') !== String(event.data!.id)) return;
         if (current.payoutStatus === 'paid' || current.payoutStatus === 'failed') return;
-        tx.update(resolvedBookingRef, {
+        tx.update(bookingRef, {
           payoutStatus: completed ? 'paid' : 'failed',
           payoutProcessingAt: null,
           ...(completed ? { status: 'completed', payoutSettledAt: new Date() } : { payoutFailedAt: new Date() }),
