@@ -1,6 +1,6 @@
 import { WhopClient, WhopEnvironment } from '@whop/sdk';
 import { FirebaseRequestAuthError, verifySellerRequest } from '../../../server/firebase-admin.js';
-import { isWhopSandbox } from '../../../server/whop.js';
+import { isWhopPayoutSandbox } from '../../../server/whop-payouts.js';
 
 type Diagnostic = {
   id: string;
@@ -62,7 +62,7 @@ function whopClient() {
   if (!token) throw new Error('WHOP_API_KEY is not configured.');
   return new WhopClient({
     token,
-    environment: isWhopSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
+    environment: isWhopPayoutSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
   });
 }
 
@@ -89,7 +89,7 @@ export default async function handler(req: any, res: any) {
     passed.push('No previously linked Whop seller account found.');
     stage = 'Whop API key and environment initialization';
     const client = whopClient();
-    passed.push(`Whop SDK initialized for ${isWhopSandbox() ? 'sandbox' : 'production'} environment; API key is present (value hidden).`);
+    passed.push(`Whop SDK initialized for ${isWhopPayoutSandbox() ? 'sandbox' : 'production'} environment; API key is present (value hidden).`);
     stage = 'Whop seller subaccount creation';
     const account = await client.accounts.create({
       email: user.email,
