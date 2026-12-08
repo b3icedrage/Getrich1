@@ -13,7 +13,7 @@
     "test": "tsx --test src/utils/marketplace.test.ts server/whop.test.ts",
     "escrow:compile": "hardhat compile",
     "escrow:test": "hardhat test",
-    "escrow:deploy:base-sepolia": "hardhat run scripts/deploy-base-sepolia.ts --network baseSepolia"
+    "escrow:deploy:base-sepolia": "hardhat run scripts/deploy-base-sepolia.mjs --network baseSepolia"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
