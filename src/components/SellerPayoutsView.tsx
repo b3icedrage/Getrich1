@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { loadWhopElements } from '@whop/embedded-components-vanilla-js';
-import { Elements, PayoutsSession, VerifyElement, AddPayoutMethodElement } from '@whop/embedded-components-react-js';
+import { Elements, PayoutsSession, VerifyElement, AddPayoutMethodElement, BalanceElement, WithdrawButtonElement, WithdrawalsElement } from '@whop/embedded-components-react-js';
 import type { User } from 'firebase/auth';
 import { formatCurrencyCents } from '../utils/marketplace';
 
 function SellerPayoutEmbed({ companyId, user, onRefresh }: { companyId: string; user: User; onRefresh: () => Promise<void> }) {
-  const elements = useMemo(() => loadWhopElements({
-    environment: import.meta.env.VITE_WHOP_ENVIRONMENT === 'production' ? 'production' : 'sandbox',
-  }), []);
+  const [environment, setEnvironment] = useState<'sandbox' | 'production'>('sandbox');
+  const elements = useMemo(() => loadWhopElements({ environment }), [environment]);
   const getToken = async () => {
     const idToken = await user.getIdToken();
     const response = await fetch('/api/whop/seller/token', {
@@ -16,28 +15,49 @@ function SellerPayoutEmbed({ companyId, user, onRefresh }: { companyId: string; 
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.token) throw new Error(data.error || 'Could not open Whop payout session.');
+    setEnvironment(data.environment === 'production' ? 'production' : 'sandbox');
     return data.token as string;
   };
   return (
     <Elements elements={elements}>
       <PayoutsSession token={getToken} companyId={companyId} redirectUrl={window.location.origin + '/?tab=payouts'}>
         <div className="space-y-4">
-          <div className="rounded-lg border border-zinc-200 p-4">
-            <h3 className="text-sm font-semibold text-zinc-900">Identity verification</h3>
-            <p className="mb-3 mt-1 text-xs text-zinc-600">Whop securely collects and reviews the seller's identity information.</p>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-zinc-950">Whop payout balance</h2>
+                <p className="mt-1 text-xs text-zinc-600">This is the balance Whop currently makes available for withdrawal.</p>
+              </div>
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                {environment === 'sandbox' ? 'Sandbox testing' : 'Production'}
+              </span>
+            </div>
+            <div className="mt-4 rounded-lg bg-zinc-50 p-4">
+              <BalanceElement fallback={<p className="text-sm text-zinc-500">Loading Whop balance…</p>} />
+            </div>
+            <div className="mt-4">
+              <WithdrawButtonElement fallback={<p className="text-sm text-zinc-500">Loading withdrawal options…</p>} />
+            </div>
+          </div>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <h2 className="text-base font-bold text-zinc-950">Identity verification</h2>
+            <p className="mb-3 mt-1 text-xs text-zinc-600">Whop securely collects and reviews identity information.</p>
             <VerifyElement options={{ includeControls: true, onVerificationSubmitted: async () => { await onRefresh(); } }} />
           </div>
-          <div className="rounded-lg border border-zinc-200 p-4">
-            <h3 className="text-sm font-semibold text-zinc-900">Payout method</h3>
-            <p className="mb-3 mt-1 text-xs text-zinc-600">Add the bank or other payout method Whop makes available for your country.</p>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <h2 className="text-base font-bold text-zinc-950">Payout method</h2>
+            <p className="mb-3 mt-1 text-xs text-zinc-600">Add a bank account or another payout method Whop supports for your verified country.</p>
             <AddPayoutMethodElement />
+          </div>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <h2 className="text-base font-bold text-zinc-950">Whop withdrawal history</h2>
+            <WithdrawalsElement fallback={<p className="text-sm text-zinc-500">Loading withdrawal history…</p>} />
           </div>
         </div>
       </PayoutsSession>
     </Elements>
   );
 }
-
 export function SellerPayoutsView({ user }: { user: User | null }) {
   const [country, setCountry] = useState('KE');
   const [companyId, setCompanyId] = useState('');
@@ -50,9 +70,6 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
     function?: string; httpStatus?: number; passed?: string[]; failed?: string; nextAction?: string;
   } | null>(null);
   const [ledger, setLedger] = useState<{ earnedCents: number; reservedCents: number; availableCents: number; history: Array<{ id: string; amountCents: number; status: string; createdAt: string | null }> } | null>(null);
-  const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [requestBusy, setRequestBusy] = useState(false);
-  const [requestMessage, setRequestMessage] = useState('');
 
   const authorizedFetch = async (path: string, body?: unknown, method: 'GET' | 'POST' = 'POST') => {
     if (!user) throw new Error('Sign in to set up seller payouts.');
@@ -107,27 +124,6 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
     setLedger(data);
   };
 
-  const submitWithdrawalRequest = async () => {
-    const amount = Number(withdrawAmount);
-    const amountCents = Math.round(amount * 100);
-    if (!Number.isFinite(amount) || amountCents <= 0) {
-      setRequestMessage('Enter a valid amount greater than zero.');
-      return;
-    }
-    setRequestBusy(true);
-    setRequestMessage('');
-    setError('');
-    try {
-      const result = await authorizedFetch('/api/whop/seller/withdrawal', { amountCents });
-      setRequestMessage(result.message || 'Withdrawal request submitted for review.');
-      setWithdrawAmount('');
-      await refreshLedger();
-    } catch (e) {
-      setRequestMessage(e instanceof Error ? e.message : 'Could not submit withdrawal request.');
-    } finally {
-      setRequestBusy(false);
-    }
-  };
 
   useEffect(() => {
     if (!user || !companyId) return;
@@ -190,25 +186,16 @@ export function SellerPayoutsView({ user }: { user: User | null }) {
             {verified && <p className="mt-3 text-xs font-semibold text-emerald-700">Whop identity verification is approved.</p>}
           </div>
           <div className="rounded-xl border border-zinc-200 bg-white p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="text-base font-bold text-zinc-950">Earnings &amp; withdrawal requests</h2><p className="mt-1 text-xs text-zinc-600">Only successfully transferred booking earnings are counted.</p></div>
-              <button type="button" onClick={() => void refreshLedger()} className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold text-zinc-700">Refresh balance</button>
+            <div className="flex items-center justify-between gap-3">
+              <div><h2 className="text-base font-bold text-zinc-950">Oryveka earnings ledger</h2><p className="mt-1 text-xs text-zinc-600">Booking earnings recorded by Oryveka; this is separate from your withdrawable Whop balance.</p></div>
+              <button type="button" onClick={() => void refreshLedger()} className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold text-zinc-700">Refresh</button>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-lg bg-zinc-50 p-3"><p className="text-xs text-zinc-500">Transferred earnings</p><p className="mt-1 text-xl font-bold text-zinc-950">{formatCurrencyCents(ledger?.earnedCents ?? 0)}</p></div>
-              <div className="rounded-lg bg-zinc-50 p-3"><p className="text-xs text-zinc-500">Reserved requests</p><p className="mt-1 text-xl font-bold text-zinc-950">{formatCurrencyCents(ledger?.reservedCents ?? 0)}</p></div>
-              <div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Available in Oryveka ledger</p><p className="mt-1 text-xl font-bold text-emerald-900">{formatCurrencyCents(ledger?.availableCents ?? 0)}</p></div>
+              <div className="rounded-lg bg-zinc-50 p-3"><p className="text-xs text-zinc-500">Transferred booking earnings</p><p className="mt-1 text-xl font-bold text-zinc-950">{formatCurrencyCents(ledger?.earnedCents ?? 0)}</p></div>
+              <div className="rounded-lg bg-zinc-50 p-3"><p className="text-xs text-zinc-500">Previously reserved</p><p className="mt-1 text-xl font-bold text-zinc-950">{formatCurrencyCents(ledger?.reservedCents ?? 0)}</p></div>
+              <div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Recorded available earnings</p><p className="mt-1 text-xl font-bold text-emerald-900">{formatCurrencyCents(ledger?.availableCents ?? 0)}</p></div>
             </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-              <label className="block"><span className="text-xs font-medium text-zinc-700">Request amount (USD)</span><input inputMode="decimal" type="number" min="0.01" step="0.01" max={((ledger?.availableCents ?? 0) / 100).toFixed(2)} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="e.g. 25.00" className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900" /></label>
-              <button type="button" onClick={() => void submitWithdrawalRequest()} disabled={requestBusy || !ledger?.availableCents} className="self-end rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{requestBusy ? 'Submitting…' : 'Request withdrawal'}</button>
-            </div>
-            {requestMessage && <p className="mt-3 rounded-lg bg-indigo-50 p-3 text-xs text-indigo-800">{requestMessage}</p>}
-            <div className="mt-5 border-t border-zinc-200 pt-4">
-              <h3 className="text-sm font-semibold text-zinc-900">Withdrawal history</h3>
-              {!ledger?.history.length ? <p className="mt-3 text-xs text-zinc-500">No withdrawal requests yet.</p> : <div className="mt-2 divide-y divide-zinc-100">{ledger.history.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm font-semibold text-zinc-900">{formatCurrencyCents(item.amountCents)}</p><p className="text-[11px] text-zinc-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Date unavailable'}</p></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold capitalize text-amber-800">{item.status.replaceAll('_', ' ')}</span></div>)}</div>}
-            </div>
-            <p className="mt-4 text-[11px] leading-5 text-zinc-500">Requests are recorded for review and reserve your Oryveka ledger balance. This does not initiate a Whop transfer or bank withdrawal. Complete actual cash-out using the payout options Whop makes available for your verified account and country.</p>
+            <p className="mt-3 text-[11px] leading-5 text-zinc-500">Use the Whop withdrawal control below to choose an amount and confirm a withdrawal. Whop's displayed balance and eligibility rules determine what can actually be withdrawn.</p>
           </div>
           <SellerPayoutEmbed companyId={companyId} user={user} onRefresh={syncStatus} />
         </>
