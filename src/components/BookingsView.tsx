@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BookingDeliverables } from './BookingDeliverables';
 import { BookingChat } from './BookingChat';
-import { EscrowCheckoutModal } from './EscrowCheckoutModal';
+import { CryptoWalletConnect } from './CryptoWalletConnect';
 import {
   formatCurrencyCents,
   type BookingStatus,
@@ -31,7 +31,6 @@ export function BookingsView({
 }: BookingsViewProps) {
   const [filterTab, setFilterTab] = useState<BookingFilterTab>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [checkoutBooking, setCheckoutBooking] = useState<ServiceBooking | null>(null);
   const [chatBooking, setChatBooking] = useState<ServiceBooking | null>(null);
 
   const filteredBookings = bookings.filter((b) => {
@@ -52,6 +51,7 @@ export function BookingsView({
 
   return (
     <section className="min-h-screen max-w-[1200px] mx-auto bg-[#0B0F19] px-4 py-8 text-[#F8FAFC] space-y-6 sm:px-6">
+      <CryptoWalletConnect />
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-[#F8FAFC]">
@@ -194,18 +194,9 @@ export function BookingsView({
                           <div className="min-w-[220px]">
                             <BookingDeliverables booking={booking} isSeller={isProvider} onSellerDelivered={onSellerDelivered} />
                             {!isProvider && (
-                              <button
-                                type="button"
-                                disabled={busyId === booking.id}
-                                onClick={async () => {
-                                  setBusyId(booking.id);
-                                  try { setCheckoutBooking(booking); }
-                                  finally { setBusyId(null); }
-                                }}
-                                className="mt-2 rounded-md bg-gradient-to-r from-indigo-600 to-pink-600 px-3 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                              >
-                                {busyId === booking.id ? 'Opening Whop...' : 'Approve & Pay'}
-                              </button>
+                              <p className="mt-2 max-w-[220px] text-xs leading-5 text-amber-200">
+                                Crypto escrow checkout is being prepared. No payment is available in this test build.
+                              </p>
                             )}
                           </div>
                         )}
@@ -263,20 +254,7 @@ export function BookingsView({
         </div>
       )}
       {chatBooking && <BookingChat booking={chatBooking} currentUserId={currentUserId} onClose={() => setChatBooking(null)} />}
-      <EscrowCheckoutModal
-        open={Boolean(checkoutBooking)}
-        amountCents={checkoutBooking?.totalCents ?? 0}
-        serviceTotalCents={checkoutBooking?.subtotalCents ?? 0}
-        platformFeeCents={checkoutBooking?.platformFeeCents ?? 0}
-        serviceLabel={checkoutBooking?.taskSummary ?? 'Service booking'}
-        onClose={() => setCheckoutBooking(null)}
-        onConfirm={async () => {
-          if (!checkoutBooking) return;
-          setBusyId(checkoutBooking.id);
-          try { await onApproveAndPay(checkoutBooking.id); }
-          finally { setBusyId(null); }
-        }}
-      />
+
     </section>
   );
 }
