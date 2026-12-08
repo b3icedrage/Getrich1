@@ -1,4 +1,4 @@
-import { adminDb } from '../server/firebase-admin.js';
+import { adminDb } from '../firebase-admin.js';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({

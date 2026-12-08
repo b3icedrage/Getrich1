@@ -1,5 +1,5 @@
 import { SUBSCRIPTION_PLANS } from '../../src/utils/marketplace.js';
-import { isWhopLiveConfigured } from '../../server/whop.js';
+import { isWhopLiveConfigured } from '../whop.js';
 
 export default function handler(req: any, res: any) {
   if (req.method !== 'GET') {

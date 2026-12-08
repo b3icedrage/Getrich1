@@ -1,5 +1,5 @@
-import { adminDb, adminDefaultDb, verifyFirebaseRequest } from '../../server/firebase-admin.js';
-import { DELIVERABLES_BUCKET, ensureDeliverablesBucket, supabaseAdmin } from '../../server/supabase.js';
+import { adminDb, adminDefaultDb, verifyFirebaseRequest } from '../firebase-admin.js';
+import { DELIVERABLES_BUCKET, ensureDeliverablesBucket, supabaseAdmin } from '../supabase.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

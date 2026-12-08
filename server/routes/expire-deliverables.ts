@@ -1,5 +1,5 @@
-import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
-import { DELIVERABLES_BUCKET, supabaseAdmin } from '../../server/supabase.js';
+import { adminDb, adminDefaultDb } from '../firebase-admin.js';
+import { DELIVERABLES_BUCKET, supabaseAdmin } from '../supabase.js';
 
 export default async function handler(req: any, res: any) {
   const expected = process.env.CRON_SECRET?.trim();

@@ -1,5 +1,5 @@
-import { adminDb } from '../../server/firebase-admin.js';
-import { getWhopApiBaseUrl, isWhopSandbox } from '../../server/whop.js';
+import { adminDb } from '../firebase-admin.js';
+import { getWhopApiBaseUrl, isWhopSandbox } from '../whop.js';
 
 // Scheduled for Fridays at 13:05 UTC (16:05 Africa/Nairobi).
 // Deliberately fail closed: this endpoint does not move money until the

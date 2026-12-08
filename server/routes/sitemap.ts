@@ -1,4 +1,4 @@
-import { adminDb } from '../server/firebase-admin.js';
+import { adminDb } from '../firebase-admin.js';
 
 function xmlEscape(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
