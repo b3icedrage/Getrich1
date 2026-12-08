@@ -201,18 +201,9 @@ export function BookingsView({
                           </div>
                         )}
                         {isProvider && booking.paymentStatus === 'paid' && booking.payoutStatus !== 'paid' && (
-                          <button
-                            type="button"
-                            disabled={busyId === booking.id}
-                            onClick={async () => {
-                              setBusyId(booking.id);
-                              try { await onRetryPayout(booking.id); }
-                              finally { setBusyId(null); }
-                            }}
-                            className="mt-2 rounded-md border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
-                          >
-                            {busyId === booking.id ? 'Checking...' : 'Retry seller payout'}
-                          </button>
+                          <p className="mt-2 max-w-[220px] text-xs leading-5 text-amber-200">
+                            Crypto seller payouts are not enabled in this test build.
+                          </p>
                         )}
                         {!isTerminal ? (
                           <div className="flex flex-col items-end gap-2">
