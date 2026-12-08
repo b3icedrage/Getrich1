@@ -48,6 +48,7 @@ contract OryvekaUsdcEscrow {
     }
 
     constructor(address usdcAddress, address arbiterAddress, address feeRecipientAddress, uint16 feeBps_) {
+        require(block.chainid == 84532, "TESTNET_ONLY");
         require(usdcAddress != address(0) && arbiterAddress != address(0) && feeRecipientAddress != address(0), "ZERO_ADDRESS");
         require(feeBps_ <= 1000, "FEE_TOO_HIGH");
         usdc = IERC20Escrow(usdcAddress);
