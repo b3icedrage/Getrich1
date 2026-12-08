@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+interface IERC20Escrow {
+    function transfer(address to, uint256 value) external returns (bool);
+    function transferFrom(address from, address to, uint256 value) external returns (bool);
+}
+
 /// @title Oryveka USDC Escrow
 /// @notice Non-upgradeable, single-booking escrow. Deploy only to Base Sepolia
 ///         for the initial test phase. No mainnet deployment is enabled here.
 contract OryvekaUsdcEscrow {
-    interface IERC20 {
-        function transfer(address to, uint256 value) external returns (bool);
-        function transferFrom(address from, address to, uint256 value) external returns (bool);
-    }
-
     enum Status { None, Funded, Accepted, Delivered, Disputed, Released, Refunded, Resolved }
 
     struct Escrow {
@@ -19,7 +19,7 @@ contract OryvekaUsdcEscrow {
         Status status;
     }
 
-    IERC20 public immutable usdc;
+    IERC20Escrow public immutable usdc;
     address public immutable arbiter;
     address public immutable feeRecipient;
     uint16 public immutable feeBps;
@@ -50,7 +50,7 @@ contract OryvekaUsdcEscrow {
     constructor(address usdcAddress, address arbiterAddress, address feeRecipientAddress, uint16 feeBps_) {
         require(usdcAddress != address(0) && arbiterAddress != address(0) && feeRecipientAddress != address(0), "ZERO_ADDRESS");
         require(feeBps_ <= 1000, "FEE_TOO_HIGH");
-        usdc = IERC20(usdcAddress);
+        usdc = IERC20Escrow(usdcAddress);
         arbiter = arbiterAddress;
         feeRecipient = feeRecipientAddress;
         feeBps = feeBps_;
@@ -144,12 +144,12 @@ contract OryvekaUsdcEscrow {
     }
 
     function _safeTransfer(address to, uint256 value) private {
-        (bool ok, bytes memory data) = address(usdc).call(abi.encodeWithSelector(IERC20.transfer.selector, to, value));
+        (bool ok, bytes memory data) = address(usdc).call(abi.encodeWithSelector(IERC20Escrow.transfer.selector, to, value));
         require(ok && (data.length == 0 || abi.decode(data, (bool))), "USDC_TRANSFER_FAILED");
     }
 
     function _safeTransferFrom(address from, address to, uint256 value) private {
-        (bool ok, bytes memory data) = address(usdc).call(abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, value));
+        (bool ok, bytes memory data) = address(usdc).call(abi.encodeWithSelector(IERC20Escrow.transferFrom.selector, from, to, value));
         require(ok && (data.length == 0 || abi.decode(data, (bool))), "USDC_TRANSFER_FROM_FAILED");
     }
 }
