@@ -1,86 +1,79 @@
-# Oryveka payment methods implementation plan
+# Oryveka crypto-only payment implementation plan
 
-## Selected launch methods
+## Payment policy
 
-- Visa / Mastercard
-- USDC
-- M-Pesa (Kenya)
+Oryveka will accept **cryptocurrency only**. Remove Visa, Mastercard, M-Pesa, card checkout, and mobile-money payment integrations from the product plan.
 
-**Safety gate:** all customer-facing live payment collection, deposits, payouts, and contract settlement remain disabled until the custody model, provider contracts, security review, refunds/chargebacks, and applicable legal/compliance requirements have been verified and approved. Test environments only before that gate.
+### Initial supported asset and network
+- **USDC on Base** is the first supported payment asset.
+- Development and acceptance testing use **Base Sepolia testnet only** and test USDC.
+- Mainnet USDC deposits, withdrawals, seller payouts, and customer payment collection remain disabled until the custody design, smart-contract security, operational controls, and applicable legal/compliance requirements are reviewed and explicitly approved.
+- Additional crypto assets or networks may be considered later, but must each pass a separate token, chain, custody, liquidity, fee, refund, and security review. Do not imply they are supported at launch.
 
-## One booking lifecycle, three payment adapters
+## Shared crypto escrow lifecycle
 
-Keep the booking and escrow lifecycle provider-neutral. Each method adapter creates a payment intent and reports a verified funding result; none may directly pay the seller.
+Use one provider-neutral booking lifecycle with a crypto payment adapter. A blockchain transaction that transfers tokens into the escrow contract is funding, not seller payout.
 
-Common payment intent fields:
+Common payment record fields:
 - immutable booking ID and idempotency key
 - buyer and seller IDs bound to the booking
-- payment method (card, usdc, mpesa)
-- amount in integer minor units and ISO currency (never floating-point money)
-- quoted platform fee and seller net amount, with the applicable plan/rate snapshot
-- provider reference, provider event reference, timestamps, and reconciliation status
-- escrow/custody reference and eventual release/refund references
+- asset symbol, token contract address, chain ID, and decimals
+- amount in integer token base units (never floating-point arithmetic)
+- server-calculated platform fee and seller net amount, including the applicable plan/rate snapshot
+- payer address and escrow contract address
+- funding transaction hash, block number, confirmation/finality status, and timestamps
+- delivery manifest hash, authenticated buyer approval audit reference
+- release/refund/dispute transaction hashes and reconciliation state
 
-Payment states should distinguish at least created, pending, funded_held, failed, release_pending, released, refund_pending, refunded, and disputed. A payment notification or client callback is not proof of funding or settlement.
+Track separate states: created, pending, funded_held, failed, release_pending, released, refund_pending, refunded, and disputed. A wallet popup, client callback, or notification is not proof of payment or settlement.
 
-## Method-specific integration requirements
+## USDC / Base integration
 
-### Visa / Mastercard
-- Use a payment provider that explicitly supports the intended marketplace custody/escrow or delayed seller settlement model in Oryveka's operating jurisdictions.
-- Use hosted checkout or provider tokenization; Oryveka must never store raw PAN or CVV.
-- Require server-verified, signature-checked webhooks and reconcile amount, currency, booking, buyer, and provider payment reference.
-- Handle 3-D Secure / SCA where required, authorization versus capture semantics, refunds, disputes, and chargebacks.
-- Do not assume an ordinary card charge or a delayed transfer is legally equivalent to escrow.
-
-### USDC
-- Begin on Base Sepolia only, using test USDC and the existing test contract.
-- Verify chain ID, token contract address, booking ID, payer, recipient/escrow contract, amount, and transaction receipt on the server.
-- Wait for the configured confirmation/finality policy before marking a booking funded_held.
-- Bind buyer approval to the correct booking and delivery manifest; record approval before requesting release.
-- Verify the release transaction and emitted contract event before marking funds released.
-- The current Base Sepolia contract is a prototype. Its buyer-signature/release permissions, relayer needs, arbiter model, pause/recovery controls, and production token/network configuration must be reviewed before production use.
-
-### M-Pesa
-- Evaluate Safaricom Daraja or an authorized payment aggregator for STK Push/PayBill/Till collection and callback reconciliation.
-- Confirm whether the provider and merchant arrangement can legally and operationally hold funds and make conditional seller payouts. A successful M-Pesa collection into an ordinary merchant account is not escrow.
-- Verify callback authenticity using the provider's supported verification mechanism; reconcile checkout/request IDs, receipt number, amount, currency, payer, and booking server-side.
-- Support pending, timeout, cancellation, reversal, duplicate callback, and manual reconciliation cases.
-- Use KES amounts in integer cents and preserve the M-Pesa receipt as an audit reference.
+1. Begin on Base Sepolia only with the existing test contract and test USDC.
+2. Verify chain ID, token contract address, booking ID, payer, escrow contract, amount, and transaction receipt server-side.
+3. Wait for a defined confirmation/finality policy before marking a booking funded_held.
+4. Bind every escrow record to one booking, buyer, seller, asset, amount, and fee snapshot. Prevent duplicate funding and replay.
+5. Seller work may start only after verified funding is held.
+6. Buyer approval must be authenticated against the buyer account and booking. Record an immutable approval event before requesting contract release.
+7. Mark the booking released only after independently verifying the release transaction receipt and expected contract event/balance effects.
+8. Disputes freeze release. Refunds and partial allocations must follow the contract's explicit rules and be verified on-chain.
+9. Never store seed phrases or private wallet keys on Oryveka servers. Use wallet signing or a separately reviewed secure relayer design.
+10. The current Base Sepolia contract is a prototype. Review buyer-signature/release permissions, relayer requirements, arbiter independence, pause/recovery controls, token assumptions, fee handling, and smart-contract security before any mainnet use.
 
 ## Booking and settlement rules
 
-1. For eligible digital bookings, seller acceptance creates a payment request; work must not start until verified funds are held.
-2. A verified funding event changes the escrow record to funded; it does not trigger seller payout.
-3. Seller delivery creates a manifest and makes files available only through authenticated, private, view-only preview sessions.
-4. Only the authenticated buyer bound to the booking can approve. Persist an immutable approval audit record and idempotency key.
-5. Approval requests release. The booking becomes released only after provider/chain settlement is independently verified.
-6. Disputes freeze release and route the case to an authorized resolution process. Refunds and partial allocations must be provider/contract-supported and independently verified.
-7. Notifications never authorize release. In-person bookings do not enter the digital deliverable-review flow.
-8. Enforce plan-based platform fees from a server-side snapshot. Never trust fee amounts sent by the browser.
+- For eligible digital bookings, seller acceptance creates a crypto payment request; work must not start until verified funds are held.
+- Funding never triggers a seller payout.
+- Seller delivery creates a manifest; files are accessible only through authenticated private view-only preview sessions.
+- Only the authenticated buyer bound to the booking can approve.
+- Approval requests release; it does not itself prove settlement.
+- Disputes freeze release and route the case to an authorized resolution process.
+- Notifications never authorize release.
+- In-person bookings do not enter the digital deliverable-review escrow flow.
+- Calculate plan-based Oryveka fees server-side and bind the fee snapshot to the escrow record. Never trust fee amounts from the browser.
 
 ## Security, reliability, and operations
 
-- Verify all provider webhook signatures and reject stale/replayed events; process events idempotently.
-- Use server-side authentication and authorization for every booking, funding, delivery, approval, dispute, refund, and release action.
-- Store secrets only in server-side environment variables/secret management; never commit keys or ask users to paste private keys into chat.
-- Keep an append-only payment/escrow audit trail and reconcile provider balances, chain events, and booking records.
-- Add alerts and a manual exception queue for mismatched amounts, missing callbacks, reorgs, chargebacks, failed releases, and refunds.
+- Validate chain ID and token contract allowlists on every relevant operation.
+- Protect against reorgs, replay, duplicate transactions, wrong-chain deposits, wrong-token deposits, amount mismatches, and malicious token contracts.
+- Keep an append-only audit trail and reconcile Firestore booking records against on-chain events and escrow balances.
+- Add alerts and a manual exception process for missing transactions, stuck releases, failed refunds, disputes, and unsupported deposits.
 - Keep storage private and use short-lived authenticated preview access. Do not expose public object URLs or buyer download links.
-- Add automated tests for success, failure, duplicate events, invalid signatures, amount mismatch, unauthorized approval, disputes, refunds, chargebacks, chain reorg/finality, and in-person bookings.
+- Add automated tests for successful/failed funding, duplicate events, wrong chain/token, amount mismatch, unauthorized approval, dispute freeze, refunds, release confirmation, and in-person bookings.
 
-## Provider selection gate
+## Production activation gate
 
-Do not select a provider based on checkout availability alone. Before integration, document for each candidate:
-- Kenya availability and supported merchant/business types
-- ability to hold funds or conditionally settle to third-party sellers
-- custody/escrow legal model, safeguarding, insolvency treatment, and fees
-- seller onboarding/KYC and payout countries/currencies
-- refunds, partial refunds, disputes, chargebacks, reversals, and reserves
-- webhook authentication, idempotency, reconciliation exports, and sandbox quality
-- contract terms and regulatory/compliance responsibilities
+Do not enable mainnet deposits or seller payouts until all of the following are approved:
+- smart-contract audit and deployment verification
+- custody and key-management model, including arbiter controls and recovery
+- token and network allowlists and monitoring
+- seller onboarding and payout operating model
+- refunds, disputes, partial settlements, and customer-support procedures
+- applicable legal, regulatory, tax, and compliance obligations in operating markets
+- incident response, reconciliation, and operational ownership
 
-No card, M-Pesa, or mainnet USDC provider is approved by this plan. Provider selection and live activation require a separate explicit review and approval.
+No live crypto payment collection is enabled by this plan.
 
 ## Current implementation status
 
-This document records the selected methods and technical requirements. It does not connect live providers, collect money, deploy the escrow contract, or enable seller payouts. The current Whop post-delivery checkout and immediate-transfer path must not be reused as escrow.
+This document records the crypto-only product decision and implementation requirements. It does not connect mainnet wallets, collect customer funds, deploy a production escrow contract, or enable seller payouts. The existing Whop post-delivery checkout and immediate-transfer path must not be reused as escrow.
