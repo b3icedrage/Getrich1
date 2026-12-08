@@ -58,8 +58,8 @@ function whopErrorMessage(error: unknown): string {
 }
 
 function whopClient() {
-  const token = process.env.WHOP_API_KEY?.trim();
-  if (!token) throw new Error('WHOP_API_KEY is not configured.');
+  const token = process.env.WHOP_PAYOUTS_API_KEY?.trim();
+  if (!token) throw new Error('WHOP_PAYOUTS_API_KEY is not configured.');
   return new WhopClient({
     token,
     environment: isWhopPayoutSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
