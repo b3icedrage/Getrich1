@@ -81,7 +81,8 @@ export default async function handler(req: any, res: any) {
     if (!/^[A-Z]{2}$/.test(country)) return res.status(400).json({ error: 'Enter a valid two-letter country code.' });
     passed.push(`Country code accepted: ${country}.`);
     stage = 'Existing Whop account lookup';
-    const existing = String(providerData.whopConnectedAccountId ?? '');
+    const payoutSandbox = isWhopPayoutSandbox();
+    const existing = String(payoutSandbox ? providerData.whopSandboxConnectedAccountId ?? '' : providerData.whopConnectedAccountId ?? '');
     if (existing.startsWith('biz_')) {
       passed.push('An existing Whop seller account is already linked.');
       return res.status(200).json({ companyId: existing, alreadyConnected: true, diagnostics: { route: '/api/whop/seller/onboard', stage: 'Complete', passed } });
@@ -103,9 +104,15 @@ export default async function handler(req: any, res: any) {
     passed.push('Whop created a seller account and returned an account ID.');
     stage = 'Save Whop account reference to Firestore';
     await providerRef.update({
-      whopConnectedAccountId: account.id,
-      whopKycStatus: 'not_started',
-      whopPayoutReady: false,
+      ...(payoutSandbox ? {
+        whopSandboxConnectedAccountId: account.id,
+        whopSandboxKycStatus: 'not_started',
+        whopSandboxPayoutReady: false,
+      } : {
+        whopConnectedAccountId: account.id,
+        whopKycStatus: 'not_started',
+        whopPayoutReady: false,
+      }),
       updatedAt: new Date(),
     });
     passed.push('Whop account reference saved to the provider profile.');
