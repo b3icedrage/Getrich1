@@ -57,3 +57,17 @@ The server transfers the seller's service amount (booking subtotal) to the selle
 
 - `bun run build` builds the browser app.
 - Firebase security rules are deployed separately through the manual GitHub Actions workflow above.
+
+## Base Sepolia USDC escrow (test-only)
+
+The repository now includes a separate non-upgradeable USDC escrow prototype under `contracts/OryvekaUsdcEscrow.sol`. It is hard-locked to chain ID 84532 (Base Sepolia), and the deployment script only permits the Base Sepolia network. It is not connected to live checkout or booking settlement and must not be represented as a production escrow.
+
+- Buyer funds a unique booking escrow with USDC.
+- Seller accepts and marks delivery.
+- Buyer releases funds after delivery, or can refund before seller acceptance.
+- Buyer or seller can open a dispute after acceptance; the configured arbiter resolves it.
+- Platform fee is deducted from the seller's gross share.
+- No automatic timeout release is implemented.
+- The initial contract has an immutable arbiter and fee recipient; deployment choices are irreversible.
+
+See [Base Sepolia escrow setup](docs/BASE_SEPOLIA_ESCROW.md). Install dependencies, then run `bun run escrow:compile` and `bun run escrow:test`. Deployment requires a separately controlled Base Sepolia test wallet and explicit arbiter/fee-recipient addresses. Never commit private keys. Do not deploy or accept real funds; a production version requires independent smart-contract review, wallet ownership confirmation, legal/compliance review, and a separately reviewed integration with booking records and payment/refund policies.
