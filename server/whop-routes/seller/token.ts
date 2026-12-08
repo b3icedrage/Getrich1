@@ -8,8 +8,8 @@ export default async function handler(req: any, res: any) {
     const { providerData } = await verifySellerRequest(req);
     const companyId = String(providerData.whopConnectedAccountId ?? '');
     if (!companyId.startsWith('biz_')) return res.status(409).json({ error: 'Connect a Whop seller account first.' });
-    const apiKey = process.env.WHOP_API_KEY?.trim();
-    if (!apiKey) return res.status(503).json({ error: 'Whop API key is not configured.' });
+    const apiKey = process.env.WHOP_PAYOUTS_API_KEY?.trim();
+    if (!apiKey) return res.status(503).json({ error: 'Whop payout API key is not configured.' });
     const whop = new WhopClient({
       token: apiKey,
       environment: isWhopPayoutSandbox() ? WhopEnvironment.Sandbox : WhopEnvironment.Production,
