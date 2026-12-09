@@ -80,7 +80,7 @@ export async function sendMiniPayStablecoin(params: {
         : 'https://forno.celo-sepolia.celo-testnet.org'
     ),
   });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 2 });
   if (receipt.status !== 'success') throw new Error('The stablecoin payment transaction reverted.');
   return hash;
 }
