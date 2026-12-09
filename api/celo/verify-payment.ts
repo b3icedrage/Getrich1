@@ -1,6 +1,6 @@
 import { isAddress, isHash, type Address, type Hash } from 'viem';
 import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
-import { centsToTokenUnits, celoToken, sendSellerPayout, verifyStablecoinTransfer, type CeloTokenSymbol } from '../../server/celo.js';
+import { celoChain, celoToken, sendSellerPayout, verifyStablecoinTransfer, type CeloTokenSymbol } from '../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -26,6 +26,7 @@ export default async function handler(req: any, res: any) {
       return res.status(409).json({ error: 'Payment intent expired or is no longer payable.' });
     }
 
+    if (Number(intent.chainId) !== celoChain().id) return res.status(409).json({ error: 'Payment intent belongs to a different Celo network.' });
     const symbol = intent.symbol as CeloTokenSymbol;
     const token = celoToken(symbol);
     if (token.address.toLowerCase() !== String(intent.tokenAddress).toLowerCase()) {
@@ -34,6 +35,7 @@ export default async function handler(req: any, res: any) {
     const expectedAmount = BigInt(String(intent.amountBaseUnits));
     const verified = await verifyStablecoinTransfer({
       hash: txHash as Hash,
+      expectedFrom: intent.payerAddress as Address,
       expectedTo: intent.treasuryAddress as Address,
       expectedToken: token.address,
       expectedAmount,
