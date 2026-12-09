@@ -63,6 +63,7 @@ export function CeloWalletSetup({ user }: { user: User | null }) {
         recipient: challenge.treasuryAddress,
         amountBaseUnits: challenge.amountBaseUnits || '0',
         requireMiniPay: false,
+        expectedAccount: address as `0x${string}`,
       });
 
       const linkResponse = await fetch('/api/celo/wallet/link', {
