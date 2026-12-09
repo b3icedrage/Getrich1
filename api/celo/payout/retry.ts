@@ -1,5 +1,5 @@
 import { isAddress, type Address } from 'viem';
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { sendSellerPayout, type CeloTokenSymbol } from '../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
@@ -13,7 +13,7 @@ export default async function handler(req: any, res: any) {
       return res.status(403).json({ error: 'Celo payouts are currently paused by the marketplace.' });
     }
 
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const bookingRef = db.collection('bookings').doc(bookingId);
     const bookingSnap = await bookingRef.get();
     if (!bookingSnap.exists) return res.status(404).json({ error: 'Booking not found.' });
