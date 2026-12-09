@@ -55,8 +55,8 @@ export function CeloPayoutQueue({ user, bookings, currentUserId }: {
               <p className="truncate text-sm font-semibold text-white">{booking.taskSummary}</p>
               <p className="mt-1 text-xs text-slate-400">{booking.celoPaymentSymbol || 'Stablecoin'} · {booking.payoutStatus || 'pending'}</p>
             </div>
-            <button type="button" disabled={busyId === booking.id} onClick={() => void retry(booking.id)} className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">
-              {busyId === booking.id ? 'Checking…' : 'Retry payout'}
+            <button type="button" disabled={busyId === booking.id || booking.payoutStatus === 'manual_review' || booking.payoutStatus === 'paused'} onClick={() => void retry(booking.id)} className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">
+              {busyId === booking.id ? 'Checking…' : booking.payoutStatus === 'manual_review' ? 'Needs review' : booking.payoutStatus === 'paused' ? 'Payout paused' : 'Retry payout'}
             </button>
           </div>
         ))}
