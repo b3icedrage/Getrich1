@@ -36,7 +36,7 @@ export default async function handler(req: any, res: any) {
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0) return res.status(409).json({ error: 'Invalid seller earnings amount.' });
     const payout = await sendSellerPayout({ bookingId, recipient: address as Address, symbol, amountCents });
     await bookingRef.update({
-      payoutStatus: payout.status === 'confirmed' ? 'paid' : 'processing',
+      payoutStatus: payout.status === 'confirmed' ? 'paid' : payout.status === 'manual_review' ? 'manual_review' : 'processing',
       ...(payout.txHash ? { celoPayoutTxHash: payout.txHash } : {}),
       ...(payout.status === 'confirmed' ? { status: 'completed', payoutSettledAt: new Date() } : {}),
       updatedAt: new Date(),
