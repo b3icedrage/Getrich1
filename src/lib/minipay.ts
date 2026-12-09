@@ -31,9 +31,10 @@ export async function sendMiniPayStablecoin(params: {
   feeCurrency?: Address | null;
   recipient: Address;
   amountBaseUnits: string;
+  requireMiniPay?: boolean;
 }): Promise<Hash> {
   const provider = window.ethereum;
-  if (!provider?.isMiniPay) throw new Error('Open Oryveka inside MiniPay to pay with Celo.');
+  if (!provider || (params.requireMiniPay !== false && !provider.isMiniPay)) throw new Error('Open Oryveka inside MiniPay to pay with Celo.');
   const chain = params.chainId === 42220 ? celo : params.chainId === 11142220 ? celoSepolia : null;
   if (!chain) throw new Error('Unsupported Celo network.');
 
