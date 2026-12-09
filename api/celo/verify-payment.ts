@@ -1,5 +1,5 @@
 import { isAddress, isHash, type Address, type Hash } from 'viem';
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { centsToTokenUnits, celoToken, sendSellerPayout, verifyStablecoinTransfer, type CeloTokenSymbol } from '../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Invalid payment intent or transaction hash.' });
     }
 
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const intentRef = db.collection('celoPaymentIntents').doc(paymentIntentId);
     const intentSnap = await intentRef.get();
     if (!intentSnap.exists) return res.status(404).json({ error: 'Payment intent not found.' });
