@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isAddress } from 'viem';
 import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { celoToken, centsToTokenUnits, celoChain, treasuryAddress, type CeloTokenSymbol } from '../../server/celo.js';
 import { calculateBookingPricing } from '../../src/utils/marketplace.js';
@@ -12,8 +13,10 @@ export default async function handler(req: any, res: any) {
     const user = await verifyFirebaseRequest(req);
     const bookingId = typeof req.body?.bookingId === 'string' ? req.body.bookingId.trim() : '';
     const symbol = req.body?.symbol as CeloTokenSymbol;
+    const payerAddress = typeof req.body?.payerAddress === 'string' ? req.body.payerAddress.trim() : '';
     if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) return res.status(400).json({ error: 'Invalid booking ID.' });
     if (!symbols.includes(symbol)) return res.status(400).json({ error: 'Select USDC, USDT or cUSD.' });
+    if (!isAddress(payerAddress)) return res.status(400).json({ error: 'Connect your MiniPay wallet before creating a payment request.' });
 
     const db = adminDb();
     const bookingRef = db.collection('bookings').doc(bookingId);
@@ -59,6 +62,9 @@ export default async function handler(req: any, res: any) {
         if (existing.status === 'paid') return res.status(409).json({ error: 'A payment has already been registered for this booking. Refresh your bookings.' });
         const existingExpiry = existing.expiresAt?.toDate?.().getTime();
         if (existing.status === 'created' && Number.isFinite(existingExpiry) && existingExpiry > Date.now()) {
+          if (String(existing.payerAddress).toLowerCase() !== payerAddress.toLowerCase()) {
+            return res.status(409).json({ error: 'The open payment request belongs to a different wallet. Wait for it to expire before switching wallets.' });
+          }
           if (existing.symbol !== symbol) {
             return res.status(409).json({ error: `A ${String(existing.symbol)} payment request is already open for this booking. Complete it or wait for it to expire.` });
           }
@@ -96,6 +102,7 @@ export default async function handler(req: any, res: any) {
         bookingId,
         buyerUid: user.uid,
         sellerUid: String(booking.providerOwnerId),
+        payerAddress: payerAddress.toLowerCase(),
         symbol,
         tokenAddress: token.address,
         feeCurrency: token.feeCurrency ?? null,
