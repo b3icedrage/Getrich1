@@ -69,6 +69,10 @@ export interface ServiceBooking {
   deliverablesExpireAtIso?: string;
   payoutStatus?: 'not_ready' | 'pending' | 'processing' | 'paid' | 'failed';
   whopPaymentId?: string;
+  paymentProvider?: 'whop' | 'celo';
+  celoPaymentSymbol?: 'USDC' | 'USDT' | 'cUSD';
+  celoPaymentTxHash?: string;
+  celoPayoutTxHash?: string;
 }
 
 export interface WhopSubscription {
