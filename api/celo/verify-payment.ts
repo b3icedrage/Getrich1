@@ -118,15 +118,20 @@ export default async function handler(req: any, res: any) {
     } catch (payoutError) {
       // The buyer payment is already verified and must remain successful.
       // An uncertain treasury broadcast is held for manual reconciliation.
-      await bookingRef.update({ payoutStatus: 'manual_review', updatedAt: new Date() });
-      await intentRef.update({ payoutStatus: 'manual_review', updatedAt: new Date() });
-      console.error('Celo seller payout needs reconciliation:', payoutError);
+      const payoutRecord = await db.collection('celoPayouts').doc(String(intent.bookingId)).get();
+      const uncertainBroadcast = payoutRecord.exists && payoutRecord.data()?.status === 'manual_review';
+      const payoutStatus = uncertainBroadcast ? 'manual_review' : 'failed';
+      await bookingRef.update({ payoutStatus, updatedAt: new Date() });
+      await intentRef.update({ payoutStatus, updatedAt: new Date() });
+      console.error('Celo seller payout needs attention:', payoutError);
       return res.status(200).json({
         ok: true,
         paymentStatus: 'paid',
-        payoutStatus: 'manual_review',
+        payoutStatus,
         paymentTxHash: txHash,
-        message: 'Your payment is confirmed. The seller payout needs a treasury reconciliation check before any retry.',
+        message: uncertainBroadcast
+          ? 'Your payment is confirmed. The seller payout needs a treasury reconciliation check before any retry.'
+          : 'Your payment is confirmed. The seller payout could not be sent yet and can be retried after the treasury issue is resolved.',
       });
     }
     await bookingRef.update({
