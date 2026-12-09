@@ -32,6 +32,7 @@ export async function sendMiniPayStablecoin(params: {
   recipient: Address;
   amountBaseUnits: string;
   requireMiniPay?: boolean;
+  expectedAccount?: Address;
 }): Promise<Hash> {
   const provider = window.ethereum;
   if (!provider || (params.requireMiniPay !== false && !provider.isMiniPay)) throw new Error('Open Oryveka inside MiniPay to pay with Celo.');
@@ -56,6 +57,9 @@ export async function sendMiniPayStablecoin(params: {
   }
   const account = accounts?.[0] as Address | undefined;
   if (!account) throw new Error('MiniPay did not provide a connected account.');
+  if (params.expectedAccount && account.toLowerCase() !== params.expectedAccount.toLowerCase()) {
+    throw new Error('The active wallet changed. Restart the payment from the same wallet.');
+  }
 
   const wallet = createWalletClient({ chain, transport: custom(provider as any) });
   const data = encodeFunctionData({
@@ -84,4 +88,12 @@ export async function sendMiniPayStablecoin(params: {
   const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 2 });
   if (receipt.status !== 'success') throw new Error('The stablecoin payment transaction reverted.');
   return hash;
+}
+
+export async function getMiniPayAccount(): Promise<Address> {
+  const provider = window.ethereum;
+  if (!provider?.isMiniPay) throw new Error('Open Oryveka inside MiniPay to pay with Celo.');
+  const accounts = await provider.request({ method: 'eth_requestAccounts' }) as string[];
+  if (!accounts?.[0]) throw new Error('MiniPay did not provide a connected account.');
+  return accounts[0] as Address;
 }
