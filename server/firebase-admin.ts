@@ -29,6 +29,14 @@ export function adminDb() {
   return getFirestore(app);
 }
 
+// The marketplace uses a named Firestore database. Keep adminDb() unchanged
+// for legacy/default-database workflows and use this helper for Celo bookings.
+export function adminMarketplaceDb() {
+  const app = getAdminApp();
+  const databaseId = process.env.FIREBASE_DATABASE_ID?.trim() || 'ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72';
+  return getFirestore(app, databaseId);
+}
+
 export function adminDefaultDb() {
   return getFirestore(getAdminApp());
 }
