@@ -47,6 +47,36 @@ export default async function handler(req: any, res: any) {
 
     const token = celoToken(symbol);
     const amount = centsToTokenUnits(pricing.totalCents, token.decimals);
+
+    // Reuse a still-valid intent so a double tap cannot create two payable
+    // requests for one booking. Expired intents are closed before replacement.
+    const existingIntentId = String(booking.celoPaymentIntentId ?? '');
+    if (existingIntentId) {
+      const existingRef = db.collection('celoPaymentIntents').doc(existingIntentId);
+      const existingSnap = await existingRef.get();
+      if (existingSnap.exists) {
+        const existing = existingSnap.data()!;
+        const existingExpiry = existing.expiresAt?.toDate?.().getTime();
+        if (existing.status === 'created' && Number.isFinite(existingExpiry) && existingExpiry > Date.now()) {
+          if (existing.symbol !== symbol) {
+            return res.status(409).json({ error: `A ${String(existing.symbol)} payment request is already open for this booking. Complete it or wait for it to expire.` });
+          }
+          return res.status(200).json({
+            paymentIntentId: existing.id,
+            chainId: existing.chainId,
+            symbol: existing.symbol,
+            tokenAddress: existing.tokenAddress,
+            feeCurrency: existing.feeCurrency,
+            decimals: token.decimals,
+            amountBaseUnits: existing.amountBaseUnits,
+            amountCents: existing.amountCents,
+            treasuryAddress: existing.treasuryAddress,
+            expiresAt: existing.expiresAt.toDate().toISOString(),
+          });
+        }
+        if (existing.status === 'created') await existingRef.update({ status: 'expired', updatedAt: new Date() });
+      }
+    }
     const intentId = `celo_${randomUUID().replace(/-/g, '')}`;
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
@@ -57,6 +87,8 @@ export default async function handler(req: any, res: any) {
       if (!fresh.exists || fresh.data()?.paymentStatus !== 'pending' || fresh.data()?.status !== 'delivered') {
         throw new Error('Booking is no longer awaiting payment.');
       }
+      const currentIntent = String(fresh.data()?.celoPaymentIntentId ?? '');
+      if (currentIntent) throw new Error('A payment request was created at the same time. Refresh the booking before retrying.');
       tx.create(db.collection('celoPaymentIntents').doc(intentId), {
         id: intentId,
         bookingId,
