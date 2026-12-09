@@ -42,6 +42,7 @@ import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { MarketplaceOperations } from './components/MarketplaceOperations';
 import { applyPageSeo } from './utils/seo';
+import { isMiniPay, sendMiniPayStablecoin, type CeloPaymentSymbol } from './lib/minipay';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
   filterAndSortProviders,
@@ -766,12 +767,67 @@ function MarketplaceApp() {
     else window.alert(result.reason || 'Payout status: ' + (result.status || 'processing'));
   };
 
-  const handleApproveAndPay = async (bookingId: string) => {
+  const handleApproveAndPay = async (bookingId: string, symbol: CeloPaymentSymbol) => {
     if (!firebaseUser) {
       setSignInModalOpen(true);
       return;
     }
     const token = await firebaseUser.getIdToken();
+
+    if (isMiniPay()) {
+      const intentResponse = await fetch('/api/celo/payment-intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ bookingId, symbol }),
+      });
+      const intent = await intentResponse.json().catch(() => ({})) as {
+        paymentIntentId?: string;
+        chainId?: number;
+        tokenAddress?: `0x${string}`;
+        feeCurrency?: `0x${string}` | null;
+        amountBaseUnits?: string;
+        treasuryAddress?: `0x${string}`;
+        error?: string;
+      };
+      if (!intentResponse.ok || !intent.paymentIntentId || !intent.chainId ||
+          !intent.tokenAddress || !intent.amountBaseUnits || !intent.treasuryAddress) {
+        throw new Error(intent.error || 'Could not create the Celo payment request.');
+      }
+
+      const txHash = await sendMiniPayStablecoin({
+        chainId: intent.chainId,
+        tokenAddress: intent.tokenAddress,
+        feeCurrency: intent.feeCurrency,
+        recipient: intent.treasuryAddress,
+        amountBaseUnits: intent.amountBaseUnits,
+      });
+
+      const verifyResponse = await fetch('/api/celo/verify-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ paymentIntentId: intent.paymentIntentId, txHash }),
+      });
+      const result = await verifyResponse.json().catch(() => ({})) as {
+        paymentStatus?: string;
+        payoutStatus?: string;
+        error?: string;
+        message?: string;
+      };
+      if (!verifyResponse.ok && verifyResponse.status !== 202) {
+        throw new Error(result.error || 'Your transaction was sent, but Oryveka could not verify it yet. Contact support with the transaction receipt.');
+      }
+      if (result.paymentStatus === 'paid') {
+        window.alert(result.payoutStatus === 'not_ready'
+          ? 'Your payment is confirmed on Celo. The seller must link a verified Celo wallet before their payout can be sent.'
+          : 'Your payment is confirmed on Celo. Seller payout status: ' + (result.payoutStatus || 'processing') + '.');
+      } else {
+        window.alert(result.message || 'Your payment was submitted and is awaiting blockchain confirmation. Your booking will update when verification completes.');
+      }
+      return;
+    }
+
+    // Keep the existing Whop checkout as the browser fallback. Whop membership
+    // subscriptions remain completely separate from service booking payments.
     const response = await fetch('/api/whop/booking-checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
