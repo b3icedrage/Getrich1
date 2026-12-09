@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BadgeCheck, LoaderCircle, Wallet } from 'lucide-react';
+import { sendMiniPayStablecoin } from '../lib/minipay';
 
 declare global {
   interface Window {
@@ -52,18 +53,21 @@ export function CeloWalletSetup({ user }: { user: User | null }) {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ address }),
       });
-      const challenge = await challengeResponse.json().catch(() => ({})) as { message?: string; error?: string };
-      if (!challengeResponse.ok || !challenge.message) throw new Error(challenge.error || 'Could not create wallet verification request.');
+      const challenge = await challengeResponse.json().catch(() => ({})) as { chainId?: number; tokenAddress?: `0x${string}`; feeCurrency?: `0x${string}` | null; treasuryAddress?: `0x${string}`; amountBaseUnits?: string; error?: string };
+      if (!challengeResponse.ok || !challenge.chainId || !challenge.tokenAddress || !challenge.treasuryAddress) throw new Error(challenge.error || 'Could not create wallet verification request.');
 
-      const signature = await window.ethereum.request({
-        method: 'personal_sign',
-        params: [challenge.message, address],
-      }) as string;
+      const txHash = await sendMiniPayStablecoin({
+        chainId: challenge.chainId,
+        tokenAddress: challenge.tokenAddress,
+        feeCurrency: challenge.feeCurrency,
+        recipient: challenge.treasuryAddress,
+        amountBaseUnits: challenge.amountBaseUnits || '0',
+      });
 
       const linkResponse = await fetch('/api/celo/wallet/link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ address, signature }),
+        body: JSON.stringify({ address, txHash }),
       });
       const result = await linkResponse.json().catch(() => ({})) as { linked?: boolean; error?: string };
       if (!linkResponse.ok || !result.linked) throw new Error(result.error || 'Wallet ownership verification failed.');
@@ -96,7 +100,7 @@ export function CeloWalletSetup({ user }: { user: User | null }) {
             {busy ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Verifying wallet…</> : linked ? 'Wallet linked' : 'Connect & verify payout wallet'}
           </button>
           {message && <p role="status" className="mt-3 text-xs leading-5 text-slate-300">{message}</p>}
-          <p className="mt-3 text-[11px] leading-5 text-slate-500">A seller wallet must be verified before an automatic payout can be sent. MiniPay may ask you to approve a message signature.</p>
+          <p className="mt-3 text-[11px] leading-5 text-slate-500">A seller wallet must be verified before an automatic payout can be sent. Wallet verification uses a zero-value stablecoin transfer; you only pay the network fee, not a payment amount.</p>
         </div>
       </div>
     </section>
