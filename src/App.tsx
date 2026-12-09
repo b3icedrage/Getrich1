@@ -320,6 +320,10 @@ function MarketplaceApp() {
             deliverablesExpireAtIso: d.deliverablesExpireAt?.toDate?.()?.toISOString?.(),
             payoutStatus: d.payoutStatus as ServiceBooking['payoutStatus'],
             whopPaymentId: typeof d.whopPaymentId === 'string' ? d.whopPaymentId : undefined,
+            paymentProvider: d.paymentProvider === 'celo' ? 'celo' : d.paymentProvider === 'whop' ? 'whop' : undefined,
+            celoPaymentSymbol: ['USDC', 'USDT', 'cUSD'].includes(String(d.celoPaymentSymbol)) ? d.celoPaymentSymbol : undefined,
+            celoPaymentTxHash: typeof d.celoPaymentTxHash === 'string' ? d.celoPaymentTxHash : undefined,
+            celoPayoutTxHash: typeof d.celoPayoutTxHash === 'string' ? d.celoPayoutTxHash : undefined,
           });
         });
         setBookings((prev) => {
