@@ -76,6 +76,7 @@ export default async function handler(req: any, res: any) {
         }
         if (existing.status === 'created') await existingRef.update({ status: 'expired', updatedAt: new Date() });
       }
+      await bookingRef.update({ celoPaymentIntentId: null, updatedAt: new Date() });
     }
     const intentId = `celo_${randomUUID().replace(/-/g, '')}`;
     const now = new Date();
