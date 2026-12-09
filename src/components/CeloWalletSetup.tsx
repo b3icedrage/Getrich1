@@ -38,7 +38,7 @@ export function CeloWalletSetup({ user }: { user: User | null }) {
       return;
     }
     if (!window.ethereum) {
-      setMessage('Open Oryveka in MiniPay or a compatible Celo wallet browser.');
+      setMessage('Open Oryveka in MiniPay or connect an injected Celo wallet.');
       return;
     }
     setBusy(true);
@@ -62,6 +62,7 @@ export function CeloWalletSetup({ user }: { user: User | null }) {
         feeCurrency: challenge.feeCurrency,
         recipient: challenge.treasuryAddress,
         amountBaseUnits: challenge.amountBaseUnits || '0',
+        requireMiniPay: false,
       });
 
       const linkResponse = await fetch('/api/celo/wallet/link', {
