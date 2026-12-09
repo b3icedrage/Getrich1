@@ -67,7 +67,7 @@ export interface ServiceBooking {
   status: BookingStatus;
   createdAtIso: string;
   deliverablesExpireAtIso?: string;
-  payoutStatus?: 'not_ready' | 'pending' | 'processing' | 'paid' | 'failed' | 'paused';
+  payoutStatus?: 'not_ready' | 'pending' | 'processing' | 'paid' | 'failed' | 'paused' | 'manual_review';
   whopPaymentId?: string;
   paymentProvider?: 'whop' | 'celo';
   celoPaymentSymbol?: 'USDC' | 'USDT' | 'cUSD';
