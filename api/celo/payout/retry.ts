@@ -9,6 +9,10 @@ export default async function handler(req: any, res: any) {
     const bookingId = typeof req.body?.bookingId === 'string' ? req.body.bookingId.trim() : '';
     if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) return res.status(400).json({ error: 'Invalid booking ID.' });
 
+    if (process.env.CELO_AUTO_PAYOUT_ENABLED?.trim().toLowerCase() !== 'true') {
+      return res.status(403).json({ error: 'Celo payouts are currently paused by the marketplace.' });
+    }
+
     const db = adminMarketplaceDb();
     const bookingRef = db.collection('bookings').doc(bookingId);
     const bookingSnap = await bookingRef.get();
