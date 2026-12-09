@@ -13,7 +13,7 @@ import {
 } from 'viem';
 import { celo, celoSepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
-import { adminMarketplaceDb } from './firebase-admin.js';
+import { adminDb } from './firebase-admin.js';
 
 export type CeloTokenSymbol = 'USDC' | 'USDT' | 'cUSD';
 
@@ -189,7 +189,7 @@ export async function sendSellerPayout(params: {
   if (process.env.CELO_AUTO_PAYOUT_ENABLED?.trim().toLowerCase() !== 'true') {
     throw new Error('Celo automatic payouts are disabled by CELO_AUTO_PAYOUT_ENABLED.');
   }
-  const db = adminMarketplaceDb();
+  const db = adminDb();
   const payoutRef = db.collection('celoPayouts').doc(params.bookingId);
   const existing = await payoutRef.get();
 
