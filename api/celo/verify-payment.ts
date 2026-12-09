@@ -93,6 +93,18 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ ok: true, paymentStatus: 'paid', payoutStatus: 'not_ready', message: 'Payment received. The seller must link a verified Celo wallet before payout.' });
     }
 
+    if (process.env.CELO_AUTO_PAYOUT_ENABLED?.trim().toLowerCase() !== 'true') {
+      await bookingRef.update({ payoutStatus: 'paused', updatedAt: new Date() });
+      await intentRef.update({ payoutStatus: 'paused', updatedAt: new Date() });
+      return res.status(200).json({
+        ok: true,
+        paymentStatus: 'paid',
+        payoutStatus: 'paused',
+        paymentTxHash: txHash,
+        message: 'Payment is confirmed. Seller payout is paused until the marketplace enables Celo payouts.',
+      });
+    }
+
     const payout = await sendSellerPayout({
       bookingId: String(intent.bookingId),
       recipient: sellerAddress as Address,
