@@ -105,14 +105,30 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    const payout = await sendSellerPayout({
-      bookingId: String(intent.bookingId),
-      recipient: sellerAddress as Address,
-      symbol,
-      amountCents: Number(intent.sellerNetCents),
-    });
+    let payout: Awaited<ReturnType<typeof sendSellerPayout>>;
+    try {
+      payout = await sendSellerPayout({
+        bookingId: String(intent.bookingId),
+        recipient: sellerAddress as Address,
+        symbol,
+        amountCents: Number(intent.sellerNetCents),
+      });
+    } catch (payoutError) {
+      // The buyer payment is already verified and must remain successful.
+      // An uncertain treasury broadcast is held for manual reconciliation.
+      await bookingRef.update({ payoutStatus: 'manual_review', updatedAt: new Date() });
+      await intentRef.update({ payoutStatus: 'manual_review', updatedAt: new Date() });
+      console.error('Celo seller payout needs reconciliation:', payoutError);
+      return res.status(200).json({
+        ok: true,
+        paymentStatus: 'paid',
+        payoutStatus: 'manual_review',
+        paymentTxHash: txHash,
+        message: 'Your payment is confirmed. The seller payout needs a treasury reconciliation check before any retry.',
+      });
+    }
     await bookingRef.update({
-      payoutStatus: payout.status === 'confirmed' ? 'paid' : 'processing',
+      payoutStatus: payout.status === 'confirmed' ? 'paid' : payout.status === 'manual_review' ? 'manual_review' : 'processing',
       ...(payout.txHash ? { celoPayoutTxHash: payout.txHash } : {}),
       ...(payout.status === 'confirmed' ? { status: 'completed', payoutSettledAt: new Date() } : {}),
       updatedAt: new Date(),
