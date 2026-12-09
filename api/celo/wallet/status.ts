@@ -1,10 +1,10 @@
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   try {
     const user = await verifyFirebaseRequest(req);
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const snap = await db.collection('celoWallets').doc(user.uid).get();
     const data = snap.data();
     return res.status(200).json({
