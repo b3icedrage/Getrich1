@@ -42,7 +42,7 @@ import { SubscriptionsView } from './components/SubscriptionsView';
 import { NotificationsView, type AppNotification } from './components/NotificationsView';
 import { MarketplaceOperations } from './components/MarketplaceOperations';
 import { applyPageSeo } from './utils/seo';
-import { isMiniPay, sendMiniPayStablecoin, type CeloPaymentSymbol } from './lib/minipay';
+import { getMiniPayAccount, isMiniPay, sendMiniPayStablecoin, type CeloPaymentSymbol } from './lib/minipay';
 import { INITIAL_DEMO_BOOKINGS, SEED_PROVIDERS } from './data/seedProviders';
 import {
   filterAndSortProviders,
@@ -779,10 +779,11 @@ function MarketplaceApp() {
     const token = await firebaseUser.getIdToken();
 
     if (isMiniPay()) {
+      const payerAddress = await getMiniPayAccount();
       const intentResponse = await fetch('/api/celo/payment-intent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ bookingId, symbol }),
+        body: JSON.stringify({ bookingId, symbol, payerAddress }),
       });
       const intent = await intentResponse.json().catch(() => ({})) as {
         paymentIntentId?: string;
@@ -804,6 +805,7 @@ function MarketplaceApp() {
         feeCurrency: intent.feeCurrency,
         recipient: intent.treasuryAddress,
         amountBaseUnits: intent.amountBaseUnits,
+        expectedAccount: payerAddress,
       });
 
       const verifyResponse = await fetch('/api/celo/verify-payment', {
