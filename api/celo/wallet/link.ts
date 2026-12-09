@@ -1,14 +1,15 @@
-import { recoverMessageAddress, isAddress } from 'viem';
+import { isAddress, isHash, type Address, type Hash } from 'viem';
 import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { verifyWalletControlTransfer } from '../../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
     const user = await verifyFirebaseRequest(req);
     const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
-    const signature = typeof req.body?.signature === 'string' ? req.body.signature.trim() : '';
-    if (!isAddress(address) || !/^0x[0-9a-fA-F]{130}$/.test(signature)) {
-      return res.status(400).json({ error: 'Wallet address or signature is invalid.' });
+    const txHash = typeof req.body?.txHash === 'string' ? req.body.txHash.trim() : '';
+    if (!isAddress(address) || !isHash(txHash)) {
+      return res.status(400).json({ error: 'Wallet address or verification transaction hash is invalid.' });
     }
 
     const db = adminMarketplaceDb();
@@ -16,15 +17,18 @@ export default async function handler(req: any, res: any) {
     const challengeSnap = await challengeRef.get();
     if (!challengeSnap.exists) return res.status(409).json({ error: 'Request a fresh wallet verification challenge.' });
     const challenge = challengeSnap.data()!;
-    if (challenge.expiresAt?.toDate?.().getTime() <= Date.now() ||
+    const expiry = challenge.expiresAt?.toDate?.().getTime();
+    if (!Number.isFinite(expiry) || expiry <= Date.now() ||
         String(challenge.address).toLowerCase() !== address.toLowerCase()) {
-      return res.status(409).json({ error: 'Wallet verification challenge expired or does not match.' });
+      return res.status(409).json({ error: 'Wallet verification request expired or does not match.' });
     }
 
-    const recovered = await recoverMessageAddress({ message: String(challenge.message), signature: signature as `0x${string}` });
-    if (recovered.toLowerCase() !== address.toLowerCase()) {
-      return res.status(403).json({ error: 'Signature does not prove ownership of this wallet.' });
-    }
+    await verifyWalletControlTransfer({
+      hash: txHash as Hash,
+      expectedAddress: address as Address,
+      expectedTreasury: challenge.treasuryAddress as Address,
+      tokenAddress: challenge.tokenAddress as Address,
+    });
 
     const userSnap = await db.collection('users').doc(user.uid).get();
     const providerSnap = await db.collection('providers').doc(user.uid).get();
@@ -38,6 +42,7 @@ export default async function handler(req: any, res: any) {
       address: address.toLowerCase(),
       verified: true,
       phoneE164: typeof user.phone_number === 'string' ? user.phone_number : null,
+      proofTxHash: txHash,
       linkedAt: new Date(),
       updatedAt: new Date(),
     }, { merge: true });
@@ -45,6 +50,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true, linked: true });
   } catch (error) {
     if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
-    return res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to link wallet.' });
+    console.error('Celo wallet ownership verification failed:', error);
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to verify wallet ownership.' });
   }
 }
