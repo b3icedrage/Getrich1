@@ -58,6 +58,83 @@ The server transfers the seller's service amount (booking subtotal) to the selle
 - `bun run build` builds the browser app.
 - Firebase security rules are deployed separately through the manual GitHub Actions workflow above.
 
+## MiniPay / Celo service payments
+
+Oryveka supports an additional MiniPay service-payment rail on Celo. This is separate from Whop membership billing: Starter, Pro and Studio subscriptions remain on Whop.
+
+### Existing booking lifecycle
+
+The MiniPay checkout preserves the marketplace's current service lifecycle:
+
+1. Seller submits delivery files.
+2. Buyer reviews the delivery and opens booking payment.
+3. When the app is opened inside MiniPay, the buyer selects USDC, USDT or cUSD.
+4. The backend creates a short-lived payment intent using server-owned booking totals, seller plan and fee schedule.
+5. MiniPay sends the ERC-20 transfer to the configured Oryveka treasury.
+6. The backend verifies the chain, token contract, sender, treasury recipient, exact transfer amount and receipt before marking the booking paid.
+7. The backend calculates the seller's net amount using the existing Starter / Pro / Studio booking-fee ledger and sends the same stablecoin to the seller's verified Celo wallet.
+8. The booking is marked completed only after the seller payout receipt is confirmed.
+
+Outside MiniPay, the existing Whop booking checkout remains the fallback. Whop subscriptions are unchanged.
+
+### Celo API routes and Firestore records
+
+- `POST /api/celo/payment-intent` — buyer-authenticated, server-priced payment intent.
+- `POST /api/celo/verify-payment` — verifies the ERC-20 transfer and initiates the seller payout.
+- `GET /api/celo/wallet/status` — seller wallet status.
+- `POST /api/celo/wallet/challenge` and `POST /api/celo/wallet/link` — prove wallet control with a zero-value cUSD transfer to the treasury; the seller pays only the network fee.
+- `POST /api/celo/payout/retry` — seller-authenticated retry for an eligible paid booking.
+
+Server-only Firestore collections: `celoPaymentIntents`, `celoTxHashes`, `celoPayouts`, `celoWallets`, and `celoWalletChallenges`. Client Firestore rules do not grant direct writes to these records.
+
+The marketplace data is written to the named Firestore database configured by `FIREBASE_DATABASE_ID`; the Celo integration uses `adminMarketplaceDb()` so it does not accidentally write to the default database.
+
+### Network and stablecoins
+
+Set `CELO_NETWORK=sepolia` for Preview/test environments or `CELO_NETWORK=mainnet` only for an approved live rollout. Default RPCs:
+
+- Celo Sepolia: `https://forno.celo-sepolia.celo-testnet.org` (chain ID 11142220).
+- Celo Mainnet: `https://forno.celo.org` (chain ID 42220).
+
+The token registry is maintained in `server/celo.ts` and `src/lib/minipay.ts`. Celo Sepolia currently uses the official test deployments: USDC (6 decimals), test USDT (18 decimals), and USDm/cUSD (18 decimals). Mainnet uses canonical Celo USDC/USDT (6 decimals) and cUSD/USDm (18 decimals). The USDC and USDT `feeCurrency` values are fee adapters, not the ERC-20 token addresses. Do not copy mainnet token addresses into testnet configuration.
+
+### Vercel environment variables
+
+Add these as server-side environment variables. Mark the private key as **Sensitive**. Never prefix any of these with `VITE_`.
+
+- `CELO_NETWORK=sepolia`
+- `CELO_RPC_URL=https://forno.celo-sepolia.celo-testnet.org`
+- `CELO_TREASURY_ADDRESS` — public address of the dedicated Oryveka test treasury.
+- `CELO_TREASURY_PRIVATE_KEY` — private key for that dedicated treasury; testnet only during development.
+- `CELO_AUTO_PAYOUT_ENABLED=true` — enable automatic seller payouts in Preview only after the treasury is funded with test tokens and the end-to-end test passes.
+- `FIREBASE_DATABASE_ID=ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72` — named marketplace Firestore database ID.
+
+The Firebase Admin service account must already have read/write access to the named marketplace database. The treasury must hold each token it pays out. On Celo Sepolia, USDT has no dedicated fee adapter in the current MiniPay token registry; treasury-originated USDT payouts use the USDC fee adapter, so keep test USDC available for network fees.
+
+**Production safety:** keep `CELO_AUTO_PAYOUT_ENABLED=false` until the mainnet treasury, payout limits, key custody, accounting, legal/compliance obligations and a security review are complete. The example uses a server-side private key for a minimal deployment; a production treasury should use KMS/HSM-backed signing or a reviewed payout contract. The payout worker deliberately leaves uncertain broadcasts in `manual_review` rather than automatically retrying and risking a duplicate payment.
+
+### Seller wallet and phone identity
+
+Sellers link their Celo payout wallet from the Provider Dashboard. The app verifies wallet control with an on-chain zero-value cUSD transfer; the wallet address is stored in the private `celoWallets/{uid}` document and is not shown in public seller profiles. If Firebase Authentication has a verified phone-number claim, that E.164 number is stored alongside the wallet record. A missing phone claim remains null.
+
+This release does not infer a wallet address from a phone number. ODIS / SocialConnect phone-to-address lookup is a separate optional integration and should only be enabled when Oryveka has configured its ODIS quota signer, quota funding and trusted MiniPay issuer verification. The verified wallet link is the payout authority.
+
+### MiniPay Developer Mode test
+
+1. Deploy the feature branch to a Vercel Preview URL and configure the testnet environment variables above.
+2. Create and fund a dedicated Celo Sepolia treasury wallet with test USDC, USDT, USDm and enough supported fee currency for payouts.
+3. In MiniPay, open Settings → About and tap Version repeatedly to reveal Developer Settings.
+4. Enable Developer Mode and Use Testnet (Celo Sepolia, chain ID 11142220).
+5. Choose Load test page and enter the Vercel Preview HTTPS URL.
+6. Sign in to Oryveka with a verified Firebase account and create a real test seller profile.
+7. From the seller dashboard, connect and verify the payout wallet. Approve the zero-value cUSD proof transaction.
+8. Create a booking from a separate buyer account, accept it as the seller, upload delivery files, and mark the work delivered.
+9. Open the booking as the buyer inside MiniPay, select each stablecoin in turn, approve the transfer, and wait for confirmation.
+10. Confirm that the booking payment status becomes paid, the seller receives the same stablecoin net of the seller's membership fee, and the payout transaction hash is visible in the private booking record.
+11. Test a duplicate verify request, expired payment intent, wrong token, wrong amount, wrong recipient and unlinked seller wallet. None should cause a duplicate payment or payout.
+
+Official testing instructions: https://docs.minipay.xyz/getting-started/test-in-minipay.html
+
 ## Base Sepolia USDC escrow (test-only)
 
 The repository now includes a separate non-upgradeable USDC escrow prototype under `contracts/OryvekaUsdcEscrow.sol`. It is hard-locked to chain ID 84532 (Base Sepolia), and the deployment script only permits the Base Sepolia network. It is not connected to live checkout or booking settlement and must not be represented as a production escrow.
