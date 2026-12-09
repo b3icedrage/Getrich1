@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
 import { celoToken, centsToTokenUnits, celoChain, treasuryAddress, type CeloTokenSymbol } from '../../server/celo.js';
 import { calculateBookingPricing } from '../../src/utils/marketplace.js';
 import { resolveActiveSellerPlan } from '../../shared/marketplace-ledger.js';
@@ -15,7 +15,7 @@ export default async function handler(req: any, res: any) {
     if (!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) return res.status(400).json({ error: 'Invalid booking ID.' });
     if (!symbols.includes(symbol)) return res.status(400).json({ error: 'Select USDC, USDT or cUSD.' });
 
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const bookingRef = db.collection('bookings').doc(bookingId);
     const bookingSnap = await bookingRef.get();
     if (!bookingSnap.exists) return res.status(404).json({ error: 'Booking not found.' });
