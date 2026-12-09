@@ -56,6 +56,7 @@ export default async function handler(req: any, res: any) {
       const existingSnap = await existingRef.get();
       if (existingSnap.exists) {
         const existing = existingSnap.data()!;
+        if (existing.status === 'paid') return res.status(409).json({ error: 'A payment has already been registered for this booking. Refresh your bookings.' });
         const existingExpiry = existing.expiresAt?.toDate?.().getTime();
         if (existing.status === 'created' && Number.isFinite(existingExpiry) && existingExpiry > Date.now()) {
           if (existing.symbol !== symbol) {
