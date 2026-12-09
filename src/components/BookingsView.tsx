@@ -7,6 +7,7 @@ import {
   type BookingStatus,
   type ServiceBooking,
 } from '../utils/marketplace';
+import type { CeloPaymentSymbol } from '../lib/minipay';
 
 interface BookingsViewProps {
   bookings: ServiceBooking[];
