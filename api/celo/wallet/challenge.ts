@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 import { celoToken, celoChain, treasuryAddress } from '../../../server/celo.js';
 import type { Address } from 'viem';
 
@@ -10,7 +10,7 @@ export default async function handler(req: any, res: any) {
     const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
     if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return res.status(400).json({ error: 'Connect a valid Celo wallet first.' });
 
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const nonce = randomBytes(24).toString('hex');
     const proofToken = celoToken('cUSD');
     const treasury = treasuryAddress();
