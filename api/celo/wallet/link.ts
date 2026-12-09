@@ -1,5 +1,5 @@
 import { isAddress, isHash, type Address, type Hash } from 'viem';
-import { adminMarketplaceDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
 import { verifyWalletControlTransfer } from '../../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Wallet address or verification transaction hash is invalid.' });
     }
 
-    const db = adminMarketplaceDb();
+    const db = adminDb();
     const challengeRef = db.collection('celoWalletChallenges').doc(user.uid);
     const challengeSnap = await challengeRef.get();
     if (!challengeSnap.exists) return res.status(409).json({ error: 'Request a fresh wallet verification challenge.' });
