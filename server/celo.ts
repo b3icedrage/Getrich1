@@ -186,6 +186,9 @@ export async function sendSellerPayout(params: {
   symbol: CeloTokenSymbol;
   amountCents: number;
 }) {
+  if (process.env.CELO_AUTO_PAYOUT_ENABLED?.trim().toLowerCase() !== 'true') {
+    throw new Error('Celo automatic payouts are disabled by CELO_AUTO_PAYOUT_ENABLED.');
+  }
   const db = adminMarketplaceDb();
   const payoutRef = db.collection('celoPayouts').doc(params.bookingId);
   const existing = await payoutRef.get();
