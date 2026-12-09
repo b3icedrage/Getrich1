@@ -147,6 +147,39 @@ export async function verifyStablecoinTransfer(params: {
   return { confirmed: true, from: tx.from, blockNumber: receipt.blockNumber };
 }
 
+export async function verifyWalletControlTransfer(params: {
+  hash: Hash;
+  expectedAddress: Address;
+  expectedTreasury: Address;
+  tokenAddress: Address;
+}) {
+  const client = celoPublicClient();
+  const [tx, receipt] = await Promise.all([
+    client.getTransaction({ hash: params.hash }),
+    client.getTransactionReceipt({ hash: params.hash }),
+  ]);
+  if (receipt.status !== 'success') throw new Error('Wallet verification transaction failed.');
+  if (tx.from.toLowerCase() !== params.expectedAddress.toLowerCase()) {
+    throw new Error('Verification transaction was not sent by the wallet being linked.');
+  }
+  if (tx.to?.toLowerCase() !== params.tokenAddress.toLowerCase()) {
+    throw new Error('Wallet verification used the wrong token contract.');
+  }
+  const transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+  const addressTopic = (value: string) => '0x' + value.toLowerCase().replace(/^0x/, '').padStart(64, '0');
+  const found = receipt.logs.some((log) =>
+    log.address.toLowerCase() === params.tokenAddress.toLowerCase() &&
+    log.topics[0]?.toLowerCase() === transferTopic &&
+    log.topics[1]?.toLowerCase() === addressTopic(params.expectedAddress) &&
+    log.topics[2]?.toLowerCase() === addressTopic(params.expectedTreasury) &&
+    BigInt(log.data || '0x0') === 0n
+  );
+  if (!found) throw new Error('Zero-value wallet verification transfer was not found.');
+  const latest = await client.getBlockNumber();
+  if (latest < receipt.blockNumber + 1n) throw new Error('Wallet verification is awaiting an additional block confirmation.');
+  return { confirmed: true, blockNumber: receipt.blockNumber };
+}
+
 export async function sendSellerPayout(params: {
   bookingId: string;
   recipient: Address;
@@ -160,8 +193,8 @@ export async function sendSellerPayout(params: {
   if (existing.exists) {
     const data = existing.data()!;
     if (data.status === 'confirmed') return { status: 'confirmed' as const, txHash: data.txHash as string };
-    if (data.status === 'processing' || data.status === 'submitted') {
-      return { status: data.status as 'processing' | 'submitted', txHash: data.txHash as string | undefined };
+    if (data.status === 'processing' || data.status === 'submitted' || data.status === 'manual_review') {
+      return { status: data.status as 'processing' | 'submitted' | 'manual_review', txHash: data.txHash as string | undefined };
     }
   }
 
