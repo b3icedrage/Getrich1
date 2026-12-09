@@ -85,9 +85,7 @@ Outside MiniPay, the existing Whop booking checkout remains the fallback. Whop s
 - `POST /api/celo/wallet/challenge` and `POST /api/celo/wallet/link` — prove wallet control with a zero-value cUSD transfer to the treasury; the seller pays only the network fee.
 - `POST /api/celo/payout/retry` — seller-authenticated retry for an eligible paid booking.
 
-Server-only Firestore collections: `celoPaymentIntents`, `celoTxHashes`, `celoPayouts`, `celoWallets`, and `celoWalletChallenges`. Client Firestore rules do not grant direct writes to these records.
-
-The marketplace data is written to the named Firestore database configured by `FIREBASE_DATABASE_ID`; the Celo integration uses `adminMarketplaceDb()` so it does not accidentally write to the default database.
+Server-only Firestore collections: `celoPaymentIntents`, `celoTxHashes`, `celoPayouts`, `celoWallets`, and `celoWalletChallenges`. Client Firestore rules do not grant direct writes to these records. The Celo routes use `adminDb()` and therefore write to the same default Firestore database used by the current Firebase client and existing booking routes.
 
 ### Network and stablecoins
 
@@ -107,7 +105,6 @@ Add these as server-side environment variables. Mark the private key as **Sensit
 - `CELO_TREASURY_ADDRESS` — public address of the dedicated Oryveka test treasury.
 - `CELO_TREASURY_PRIVATE_KEY` — private key for that dedicated treasury; testnet only during development.
 - `CELO_AUTO_PAYOUT_ENABLED=true` — enable automatic seller payouts in Preview only after the treasury is funded with test tokens and the end-to-end test passes.
-- `FIREBASE_DATABASE_ID=ai-studio-f2f56a67-4751-4b1b-b39b-1fcedb8d3f72` — named marketplace Firestore database ID.
 
 The Firebase Admin service account must already have read/write access to the named marketplace database. The treasury must hold each token it pays out. On Celo Sepolia, USDT has no dedicated fee adapter in the current MiniPay token registry; treasury-originated USDT payouts use the USDC fee adapter, so keep test USDC available for network fees.
 
