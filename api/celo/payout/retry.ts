@@ -1,6 +1,6 @@
 import { isAddress, type Address } from 'viem';
-import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../server/firebase-admin.js';
-import { sendSellerPayout, type CeloTokenSymbol } from '../../server/celo.js';
+import { adminDb, FirebaseRequestAuthError, verifyFirebaseRequest } from '../../../server/firebase-admin.js';
+import { sendSellerPayout, type CeloTokenSymbol } from '../../../server/celo.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -45,6 +45,6 @@ export default async function handler(req: any, res: any) {
   } catch (error) {
     if (error instanceof FirebaseRequestAuthError) return res.status(error.statusCode).json({ error: error.message });
     console.error('Celo payout retry failed:', error);
-    return res.status(500).json({ error: error instanceof Error ? error.message : 'Payout retry failed.' });
+    return res.status(500).json({ error: String((error as any)?.message ?? 'Payout retry failed.') });
   }
 }
