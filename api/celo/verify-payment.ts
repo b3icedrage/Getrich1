@@ -21,7 +21,8 @@ export default async function handler(req: any, res: any) {
     if (intent.status === 'paid') {
       return res.status(200).json({ ok: true, paymentStatus: 'paid', payoutStatus: intent.payoutStatus ?? 'pending', txHash: intent.txHash });
     }
-    if (intent.status !== 'created' || intent.expiresAt?.toDate?.().getTime() <= Date.now()) {
+    const intentExpiryMs = intent.expiresAt?.toDate?.().getTime();
+    if (intent.status !== 'created' || !Number.isFinite(intentExpiryMs) || intentExpiryMs <= Date.now()) {
       return res.status(409).json({ error: 'Payment intent expired or is no longer payable.' });
     }
 
