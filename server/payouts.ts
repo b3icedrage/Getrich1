@@ -6,6 +6,8 @@ type PayoutResult = { status: 'paid' | 'not_ready' | 'processing' | 'failed' | '
 const PROCESSING_LEASE_MS = 5 * 60 * 1000;
 
 export async function transferBookingToSeller(bookingId: string): Promise<PayoutResult> {
+  if (process.env.NOWPAYMENTS_PAYOUTS_ENABLED !== 'true') return { status: 'not_ready', reason: 'NOWPayments payouts are disabled until account setup and test payout are complete.' };
+  if (!process.env.NOWPAYMENTS_EMAIL?.trim() || !process.env.NOWPAYMENTS_PASSWORD) return { status: 'not_ready', reason: 'NOWPayments payout account credentials are not configured.' };
   const db = adminDb();
   const bookingRef = db.collection('bookings').doc(bookingId);
   let booking: Record<string, any> | undefined;
