@@ -404,6 +404,12 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Seller crypto payout addresses are private financial data. Only trusted
+    // Admin SDK server code can read or write this collection.
+    match /sellerPayoutSettings/{userId} {
+      allow read, write: if false;
+    }
+
     // Pending checkout records contain server-verified pricing and ownership.
     // They are never readable or writable by clients.
     match /subscriptionCheckouts/{checkoutId} {
