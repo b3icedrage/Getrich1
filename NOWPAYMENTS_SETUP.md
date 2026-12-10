@@ -43,3 +43,7 @@ NOWPayments payout authentication uses a short-lived JWT and its API may require
 8. Confirm the payout IPN changes `payoutStatus` to `paid`.
 
 Never put NOWPayments credentials in frontend code, Firestore client documents or Git.
+
+## Operational payout requirements
+
+NOWPayments documents payout destination and source-IP whitelisting as enabled by default for payout requests. Vercel serverless outbound IPs may not be stable on every plan. Before enabling payouts, confirm whether your Vercel deployment has static outbound egress IPs or arrange a fixed-egress payout worker and whitelist that IP plus seller destination addresses in NOWPayments. Also confirm the account's 2FA verification flow; the integration queues and tracks payouts but does not bypass provider security challenges.
