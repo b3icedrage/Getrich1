@@ -63,7 +63,29 @@ async function startServer() {
     }
   );
 
+  app.post('/api/nowpayments/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    const route = await import('./server/nowpayments-routes/webhook.js');
+    return route.default(req, res);
+  });
+
   app.use(express.json({ limit: '256kb' }));
+
+  app.get('/api/nowpayments/currencies', async (req, res) => {
+    const route = await import('./server/nowpayments-routes/currencies.js');
+    return route.default(req, res);
+  });
+  app.post('/api/nowpayments/booking-checkout', async (req, res) => {
+    const route = await import('./server/nowpayments-routes/booking-checkout.js');
+    return route.default(req, res);
+  });
+  app.post('/api/nowpayments/payout/retry', async (req, res) => {
+    const route = await import('./server/nowpayments-routes/payout-retry.js');
+    return route.default(req, res);
+  });
+  app.all('/api/nowpayments/seller/wallet', async (req, res) => {
+    const route = await import('./server/nowpayments-routes/seller-wallet.js');
+    return route.default(req, res);
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
