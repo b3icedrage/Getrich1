@@ -114,7 +114,7 @@ export const SUBSCRIPTION_PLANS: Record<WhopPlanId, SubscriptionPlanSpec> = {
       '8% Whop platform fee per booking',
       'Up to 6 verified skill tags',
       'Standard directory placement',
-      'Whop checkout and server-side payment verification',
+      'NOWPayments booking checkout and server-side payment verification',
     ],
   },
   pro: {
@@ -129,7 +129,7 @@ export const SUBSCRIPTION_PLANS: Record<WhopPlanId, SubscriptionPlanSpec> = {
       '2% reduced Whop booking fee',
       'Up to 12 searchable skill tags',
       'Priority placement in search results',
-      'Whop Member Pass and payout onboarding',
+      'Whop membership billing and crypto payout onboarding',
     ],
   },
   studio: {
@@ -144,7 +144,7 @@ export const SUBSCRIPTION_PLANS: Record<WhopPlanId, SubscriptionPlanSpec> = {
       '0% platform booking fee on all tasks',
       'Top-tier featured directory badge',
       'Up to 12 skill tags & custom dispatch',
-      'Whop payment and payout status updates',
+      'NOWPayments booking payment and crypto payout status updates',
     ],
   },
 };
