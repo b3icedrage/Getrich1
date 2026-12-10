@@ -17,6 +17,10 @@
     {
       "path": "/api/cron/weekly-seller-withdrawals",
       "schedule": "5 13 * * 5"
+    },
+    {
+      "path": "/api/cron/nowpayments-payouts",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
