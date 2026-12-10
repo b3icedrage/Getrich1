@@ -40,7 +40,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
     if (!address || !currency || currency.toLowerCase() !== paidCurrency) {
       await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       await db.collection('notifications').doc(bookingId + '_payout_action_required').set({ id: bookingId + '_payout_action_required', recipientId: sellerId, bookingId, type: 'payout_action_required', title: 'Add your crypto payout wallet', message: 'Save and validate a stablecoin wallet and network in your Provider Dashboard before receiving earnings.', read: false, createdAt: new Date() });
-      return { status: 'not_ready', reason: 'Seller has not saved a validated NOWPayments wallet.' };
+      return { status: 'not_ready', reason: 'Seller wallet is missing or does not match the stablecoin/network used for this booking.' };
     }
     const sellerNetCents = calculateSellerNetCents(Number(booking!.subtotalCents), Number(booking!.platformFeeCents ?? 0));
     if (sellerNetCents <= 0) throw new Error('Seller net amount is zero; payout was not created.');
