@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 const API_BASE = 'https://api.nowpayments.io/v1';
+export class PayoutSubmissionUncertainError extends Error { constructor(message:string){super(message);this.name='PayoutSubmissionUncertainError';} }
 export function isNowPaymentsConfigured() { return Boolean(process.env.NOWPAYMENTS_API_KEY?.trim() && process.env.NOWPAYMENTS_IPN_SECRET?.trim()); }
 function apiKey() { const value = process.env.NOWPAYMENTS_API_KEY?.trim(); if (!value) throw new Error('NOWPAYMENTS_API_KEY is not configured.'); return value; }
 async function npRequest(path: string, init: RequestInit = {}) {
@@ -57,8 +58,14 @@ export async function createSellerPayout(input:{address:string;currency:string;f
  const estimate=await npRequest(`/estimate?amount=${(input.fiatAmountCents/100).toFixed(2)}&currency_from=usd&currency_to=${encodeURIComponent(currency)}`);
  const amount=Number(estimate.estimated_amount??estimate.amount); if(!Number.isFinite(amount)||amount<=0) throw new Error('NOWPayments could not estimate the seller payout amount.');
  const token=await payoutAuthToken();
- const response=await fetch(`${API_BASE}/payout`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'x-api-key':apiKey(),'Content-Type':'application/json'},body:JSON.stringify({withdrawals:[{address:input.address,currency,amount,ipn_callback_url:input.callbackUrl}]})});
- const body=await response.json().catch(()=>({})) as Record<string,any>;
+ let response: Response;
+ try {
+  response=await fetch(`${API_BASE}/payout`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'x-api-key':apiKey(),'Content-Type':'application/json'},body:JSON.stringify({ipn_callback_url:input.callbackUrl,withdrawals:[{address:input.address,currency,amount,ipn_callback_url:input.callbackUrl}]})});
+ } catch { throw new PayoutSubmissionUncertainError('The payout request connection failed after submission began. Reconcile NOWPayments before retrying.'); }
+ const raw=await response.text();
+ let body:Record<string,any>;
+ try { body=raw?JSON.parse(raw) as Record<string,any>:{}; }
+ catch { throw new PayoutSubmissionUncertainError('NOWPayments returned an unreadable payout response. Reconcile the dashboard before retrying.'); }
  if(!response.ok) throw new Error(String(body.message??body.error??`NOWPayments payout returned HTTP ${response.status}`));
  return {id:String(body.id??body.withdrawal_id??''),batchId:String(body.batch_withdrawal_id??body.id??''),status:String(body.status??'PROCESSING').toUpperCase(),amount,currency};
 }
