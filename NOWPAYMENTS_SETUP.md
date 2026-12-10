@@ -1,0 +1,45 @@
+# NOWPayments integration for Oryveka
+
+This branch replaces Whop for **service booking checkout and seller crypto payouts only**. Whop subscription checkout, membership webhooks and Starter/Pro/Studio plans remain unchanged.
+
+## Vercel Preview environment variables
+
+- `APP_URL`: canonical HTTPS preview URL, without a trailing slash.
+- `NOWPAYMENTS_API_KEY`: API key from NOWPayments.
+- `NOWPAYMENTS_IPN_SECRET`: IPN secret from Payment Settings.
+- `NOWPAYMENTS_EMAIL`: NOWPayments account email for payout API authentication.
+- `NOWPAYMENTS_PASSWORD`: NOWPayments account password, stored only as a server secret.
+- `NOWPAYMENTS_PAYOUTS_ENABLED`: keep `false` until account setup, payout permissions, 2FA policy and a low-value test payout are verified; then set `true`.
+- `CRON_SECRET`: existing Vercel cron secret.
+
+Keep Firebase Admin and all Whop subscription variables. Do not remove Whop credentials needed for membership billing.
+
+## NOWPayments dashboard
+
+1. Complete merchant verification and add receiving wallets.
+2. Enable the required stablecoin/network assets.
+3. Create an API key and IPN secret.
+4. Configure the IPN URL as `https://YOUR_DOMAIN/api/nowpayments/webhook`.
+5. Enable Mass Payouts and complete provider checks/2FA setup.
+6. Confirm the exact currency tickers are returned by `/v1/merchant/coins`. Oryveka only offers enabled cUSD/USDC/USDT variants.
+
+## Payment and payout behavior
+
+The backend recomputes booking pricing and the seller's active membership fee from Firestore. Buyers select a merchant-enabled stablecoin/network and receive a hosted invoice. IPNs are verified with HMAC-SHA512, then payment status is re-read from NOWPayments before a booking is credited.
+
+Sellers save a payout address and exact currency ticker in Provider Dashboard. Oryveka validates it through NOWPayments. A five-minute scheduled worker claims verified paid bookings, calculates seller net after Starter (8%), Pro (2%) or Studio (0%) fees, estimates the crypto amount, and submits a payout.
+
+NOWPayments payout authentication uses a short-lived JWT and its API may require a separate 2FA verification step. If 2FA is required for this merchant, complete that challenge in NOWPayments before describing payouts as fully unattended. Payout IPNs update Oryveka only after provider confirmation. Ambiguous submissions are not blindly retried.
+
+## Test
+
+1. Deploy `feature/nowpayments-marketplace` as a Vercel Preview.
+2. Configure the variables above with payouts disabled.
+3. Save a test seller wallet and exact network in Provider Dashboard.
+4. Create a test booking, deliver the service and approve payment.
+5. Verify the hosted invoice, signed IPN and Firestore booking/event records.
+6. Enable payouts only after confirming merchant balance and 2FA requirements.
+7. Test a low-value payout to a wallet on the exact selected network.
+8. Confirm the payout IPN changes `payoutStatus` to `paid`.
+
+Never put NOWPayments credentials in frontend code, Firestore client documents or Git.
