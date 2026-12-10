@@ -1,6 +1,6 @@
 import { calculateSellerNetCents } from '../shared/marketplace-ledger.js';
 import { adminDb } from './firebase-admin.js';
-import { createSellerPayout } from './nowpayments.js';
+import { createSellerPayout, PayoutSubmissionUncertainError } from './nowpayments.js';
 
 type PayoutResult = { status: 'paid' | 'not_ready' | 'processing' | 'failed' | 'unknown'; payoutId?: string; reason?: string };
 const PROCESSING_LEASE_MS = 5 * 60 * 1000;
@@ -50,12 +50,14 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       return { status: 'unknown', reason: 'NOWPayments returned no payout identifier. Reconcile in the provider dashboard before retrying.' };
     }
     const paid = result.status === 'FINISHED';
-    await bookingRef.update({ payoutStatus: paid ? 'paid' : 'processing', payoutProcessingAt: paid ? null : new Date(), nowPaymentsPayoutId: result.id || result.batchId, nowPaymentsPayoutBatchId: result.batchId, payoutAmountCents: sellerNetCents, payoutCurrency: result.currency, payoutCryptoAmount: result.amount, payoutProvider: 'nowpayments', ...(paid ? { status: 'completed', payoutSettledAt: new Date() } : {}), updatedAt: new Date() });
-    return { status: paid ? 'paid' : 'processing', payoutId: result.id || result.batchId };
+    const rejected = result.status === 'REJECTED' || result.status === 'REJECTED_NOT_CHECKED';
+    await bookingRef.update({ payoutStatus: paid ? 'paid' : rejected ? 'failed' : 'processing', payoutProcessingAt: paid || rejected ? null : new Date(), nowPaymentsPayoutId: result.id || result.batchId, nowPaymentsPayoutBatchId: result.batchId, payoutAmountCents: sellerNetCents, payoutCurrency: result.currency, payoutCryptoAmount: result.amount, payoutProvider: 'nowpayments', ...(paid ? { status: 'completed', payoutSettledAt: new Date() } : rejected ? { payoutFailedAt: new Date() } : {}), updatedAt: new Date() });
+    return { status: paid ? 'paid' : rejected ? 'failed' : 'processing', payoutId: result.id || result.batchId };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Payout submission failed.';
-    await bookingRef.update({ payoutStatus: 'failed', payoutProcessingAt: null, payoutFailureReason: message.slice(0, 240), updatedAt: new Date() });
+    const uncertain = error instanceof PayoutSubmissionUncertainError;
+    await bookingRef.update({ payoutStatus: uncertain ? 'unknown' : 'failed', payoutProcessingAt: null, payoutFailureReason: message.slice(0, 240), updatedAt: new Date() });
     console.error('NOWPayments seller payout failed:', error);
-    return { status: 'failed', reason: message };
+    return { status: uncertain ? 'unknown' : 'failed', reason: message };
   }
 }
