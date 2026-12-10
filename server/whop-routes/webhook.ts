@@ -221,7 +221,7 @@ export default async function handler(req: any, res: any) {
         booking = matches.docs[0].data();
       }
     }
-    if (!bookingRef || !booking) return res.status(200).json({ received: true, ignored: true });
+    if (!bookingRef || !booking || booking.paymentProvider !== 'whop') return res.status(200).json({ received: true, ignored: true });
     const resolvedBookingRef = bookingRef;
     const amountCents = Math.round(Math.abs(Number(payment.amount_charged?.amount)) * 100);
     const currency = String(payment.currency ?? payment.amount_charged?.currency ?? '').toLowerCase();
