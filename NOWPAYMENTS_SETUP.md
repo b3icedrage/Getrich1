@@ -47,3 +47,13 @@ Never put NOWPayments credentials in frontend code, Firestore client documents o
 ## Operational payout requirements
 
 NOWPayments documents payout destination and source-IP whitelisting as enabled by default for payout requests. Vercel serverless outbound IPs may not be stable on every plan. Before enabling payouts, confirm whether your Vercel deployment has static outbound egress IPs or arrange a fixed-egress payout worker and whitelist that IP plus seller destination addresses in NOWPayments. Also confirm the account's 2FA verification flow; the integration queues and tracks payouts but does not bypass provider security challenges.
+
+## Scheduled payout worker without Vercel Cron plan dependency
+
+The repository includes a GitHub Actions worker that calls the protected Vercel payout endpoint every five minutes. GitHub scheduled workflows run from the repository's default branch, so this scheduler becomes active after the feature branch is reviewed and merged to the default branch. You can also use workflow_dispatch for a manual run.
+
+Add these GitHub Actions repository secrets:
+- `ORYVEKA_PAYOUT_CRON_URL`: `https://YOUR_PRODUCTION_DOMAIN/api/cron/nowpayments-payouts`
+- `ORYVEKA_CRON_SECRET`: exactly the same random value as Vercel's `CRON_SECRET`.
+
+This avoids putting a sub-daily `crons` expression in `vercel.json`, which would prevent deployment on Vercel Hobby. GitHub Actions can be delayed during high load; monitor its run history and the NOWPayments payout dashboard.
