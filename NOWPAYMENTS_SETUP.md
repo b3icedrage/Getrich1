@@ -27,7 +27,7 @@ Keep Firebase Admin and all Whop subscription variables. Do not remove Whop cred
 
 The backend recomputes booking pricing and the seller's active membership fee from Firestore. Buyers select a merchant-enabled stablecoin/network and receive a hosted invoice. IPNs are verified with HMAC-SHA512, then the signed IPN's invoice ID, order ID, fiat amount and currency are matched to the stored booking before it is credited.
 
-Sellers save a payout address and exact currency ticker in Provider Dashboard. Oryveka validates it through NOWPayments and stores it in the server-only `sellerPayoutSettings` collection, never in the public provider profile. A five-minute scheduled worker claims verified paid bookings, calculates seller net after Starter (8%), Pro (2%) or Studio (0%) fees, estimates the crypto amount, and submits a payout.
+Sellers save a payout address and exact currency ticker in Provider Dashboard. Oryveka validates it through NOWPayments and stores it in the server-only `sellerPayoutSettings` collection, never in the public provider profile. Buyers are offered only that seller-configured currency/network for a booking; automatic cross-asset swaps are not assumed, so received and paid assets match. A five-minute scheduled worker claims verified paid bookings, calculates seller net after Starter (8%), Pro (2%) or Studio (0%) fees, estimates the crypto amount, and submits a payout.
 
 NOWPayments payout authentication uses a short-lived JWT and its API may require a separate 2FA verification step. If 2FA is required for this merchant, complete that challenge in NOWPayments before describing payouts as fully unattended. Payout IPNs update Oryveka only after provider confirmation. Ambiguous submissions are not blindly retried.
 
