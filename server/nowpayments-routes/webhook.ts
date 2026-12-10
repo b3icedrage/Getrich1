@@ -1,7 +1,7 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
 import { verifyNowPaymentsSignature, getPayment } from '../../server/nowpayments.js';
 export const config={api:{bodyParser:false}};
-async function readRawBody(req:any):Promise<string>{const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));return Buffer.concat(chunks).toString('utf8');}
+async function readRawBody(req:any):Promise<string>{if(Buffer.isBuffer(req.body))return req.body.toString('utf8');const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));return Buffer.concat(chunks).toString('utf8');}
 export default async function handler(req:any,res:any) {
  if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
  try {
