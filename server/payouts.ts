@@ -33,8 +33,9 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
       await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       return { status: 'not_ready', reason: 'Seller profile is not eligible for payouts.' };
     }
-    const address = String(provider?.nowPaymentsWalletAddress ?? '');
-    const currency = String(provider?.nowPaymentsPayoutCurrency ?? '');
+    const payoutSettings = payoutSettingsSnap.data();
+    const address = String(payoutSettings?.walletAddress ?? '');
+    const currency = String(payoutSettings?.payoutCurrency ?? '');
     if (!address || !currency) {
       await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
       await db.collection('notifications').doc(bookingId + '_payout_action_required').set({ id: bookingId + '_payout_action_required', recipientId: sellerId, bookingId, type: 'payout_action_required', title: 'Add your crypto payout wallet', message: 'Save and validate a stablecoin wallet and network in your Provider Dashboard before receiving earnings.', read: false, createdAt: new Date() });
