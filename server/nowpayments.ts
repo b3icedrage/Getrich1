@@ -62,7 +62,8 @@ export async function createSellerPayout(input:{address:string;currency:string;f
  try {
   response=await fetch(`${API_BASE}/payout`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'x-api-key':apiKey(),'Content-Type':'application/json'},body:JSON.stringify({ipn_callback_url:input.callbackUrl,withdrawals:[{address:input.address,currency,amount,ipn_callback_url:input.callbackUrl}]})});
  } catch { throw new PayoutSubmissionUncertainError('The payout request connection failed after submission began. Reconcile NOWPayments before retrying.'); }
- const raw=await response.text();
+ let raw:string;
+ try { raw=await response.text(); } catch { throw new PayoutSubmissionUncertainError('NOWPayments payout response body could not be read. Reconcile the dashboard before retrying.'); }
  let body:Record<string,any>;
  try { body=raw?JSON.parse(raw) as Record<string,any>:{}; }
  catch { throw new PayoutSubmissionUncertainError('NOWPayments returned an unreadable payout response. Reconcile the dashboard before retrying.'); }
