@@ -29,7 +29,7 @@ export async function transferBookingToSeller(bookingId: string): Promise<Payout
 
   try {
     const sellerId = String(booking!.providerOwnerId ?? '');
-    const [sellerUser, providerSnap] = await Promise.all([db.collection('users').doc(sellerId).get(), db.collection('providers').doc(String(booking!.providerId)).get()]);
+    const [sellerUser, providerSnap, payoutSettingsSnap] = await Promise.all([db.collection('users').doc(sellerId).get(), db.collection('providers').doc(String(booking!.providerId)).get(), db.collection('sellerPayoutSettings').doc(sellerId).get()]);
     const provider = providerSnap.data();
     if (!sellerUser.exists || sellerUser.data()?.role !== 'seller' || !providerSnap.exists || provider?.ownerId !== sellerId) {
       await bookingRef.update({ payoutStatus: 'not_ready', payoutProcessingAt: null, updatedAt: new Date() });
