@@ -1,5 +1,5 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
-import { verifyNowPaymentsSignature, getPayment } from '../../server/nowpayments.js';
+import { verifyNowPaymentsSignature } from '../../server/nowpayments.js';
 export const config={api:{bodyParser:false}};
 async function readRawBody(req:any):Promise<string>{if(Buffer.isBuffer(req.body))return req.body.toString('utf8');const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));return Buffer.concat(chunks).toString('utf8');}
 export default async function handler(req:any,res:any) {
@@ -8,9 +8,10 @@ export default async function handler(req:any,res:any) {
   const raw=await readRawBody(req),payload=JSON.parse(raw) as Record<string,any>;
   if(!verifyNowPaymentsSignature(payload,String(req.headers['x-nowpayments-sig']??''))) return res.status(401).json({error:'Invalid NOWPayments IPN signature.'});
   if(payload.payment_id) {
-   const paymentId=String(payload.payment_id),verified=await getPayment(paymentId);
-   if(String(verified.payment_status??'').toLowerCase()!=='finished') return res.status(200).json({received:true,ignored:true,paymentStatus:verified.payment_status??payload.payment_status});
-   const bookingId=String(verified.order_id??payload.order_id??'');
+   const paymentId=String(payload.payment_id);
+   if(String(payload.payment_status??'').toLowerCase()!=='finished') return res.status(200).json({received:true,ignored:true,paymentStatus:payload.payment_status});
+   const verified=payload;
+   const bookingId=String(verified.order_id??'');
    if(!/^bk_[A-Za-z0-9_-]+$/.test(bookingId)) return res.status(200).json({received:true,ignored:true});
    const db=adminDb(),bookingRef=db.collection('bookings').doc(bookingId),eventRef=db.collection('nowPaymentsEvents').doc(paymentId);
    const bookingSnap=await bookingRef.get();
