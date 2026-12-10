@@ -1,7 +1,6 @@
 import { adminDb, adminDefaultDb } from '../../server/firebase-admin.js';
 import type { DocumentReference, DocumentSnapshot } from 'firebase-admin/firestore';
 import { verifyWhopWebhookSignature } from '../../server/whop.js';
-import { transferBookingToSeller } from '../../server/payouts.js';
 import { resolvePayoutSettlementStatus } from '../../shared/marketplace-ledger.js';
 
 export const config = { api: { bodyParser: false } };
@@ -251,8 +250,10 @@ export default async function handler(req: any, res: any) {
       paymentStatus: 'paid',
       updatedAt: new Date(),
     }, { merge: true });
-    const payout = await transferBookingToSeller(bookingRef.id);
-    return res.status(200).json({ received: true, payoutStatus: payout.status });
+    // Booking payments are now processed exclusively by NOWPayments. Whop remains
+    // responsible for membership billing; never pay a seller from a Whop booking event.
+    if (booking.paymentProvider !== 'nowpayments') return res.status(200).json({ received: true, ignored: true });
+    return res.status(200).json({ received: true, ignored: true });
   } catch (error) {
     console.error('Whop webhook processing failed:', error);
     return res.status(500).json({ error: 'Webhook processing failed; Whop may retry.' });
